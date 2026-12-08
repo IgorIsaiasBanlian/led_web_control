@@ -179,7 +179,7 @@
 #endif
 // Quantidade de LEDs: é escolhida NA PÁGINA (cartão "Fita de LEDs") e fica salva. Aqui ficam só os limites do programa.
 #ifndef MAX_LEDS
-#define MAX_LEDS         512   // MÁXIMO aceito (define o tamanho das variáveis: cada LED usa ~30 bytes de RAM)
+#define MAX_LEDS         512   // MÁXIMO aceito (define o tamanho das variáveis). Cada LED usa ~130 bytes de RAM: ~30 do programa + ~100 da biblioteca NeoPixel no ESP32
 #endif
 #ifndef DEFAULT_LEDS
 #define DEFAULT_LEDS     32    // valor da 1ª vez, antes de você escolher na página

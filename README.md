@@ -235,7 +235,7 @@ As opções ficam na seção `CONFIGURAÇÕES`, no topo de `led_web_control.ino`
 
 | Opção | Padrão | Descrição |
 |-------|--------|-----------|
-| `MAX_LEDS` | `512` | Máximo de LEDs que a página aceita (de 1 a 2000). Cada LED usa cerca de 30 bytes de RAM |
+| `MAX_LEDS` | `512` | Máximo de LEDs que a página aceita (de 1 a 2000). Cada LED usa cerca de 130 bytes de RAM (cerca de 30 do programa e cerca de 100 da biblioteca): com 512 LEDs são cerca de 65 KB. Veja a limitação de memória abaixo |
 | `DEFAULT_LEDS` | `32` | Quantidade inicial, antes de você escolher pela página |
 | `LED_TYPE` | `NEO_GRB + NEO_KHZ800` | Ordem das cores e velocidade da fita. Se as cores saírem trocadas, tente `NEO_RGB` |
 | `BRIGHTNESS_LIMIT` | `255` | Brilho real (0 a 255) que corresponde a 100% no slider |
@@ -314,7 +314,8 @@ Este projeto foi pensado para uso **doméstico, em rede confiável**.
 - **Um só rádio**: a rede própria acompanha o canal do roteador quando a placa se conecta a ele. Por isso a placa só tenta conectar ao roteador quando nenhum aparelho está usando a rede própria, e demora um pouco mais para voltar ao roteador depois que o último aparelho sai.
 - **Rede própria sempre ligada**: o rádio nunca "dorme", o que mantém a resposta rápida, mas faz a placa esquentar mais. As Super Mini são especialmente sensíveis a isso, e o ajuste de potência pela página existe por esse motivo.
 - **Quantidade de LEDs**: o limite é `MAX_LEDS` (512 por padrão, até 2000 editando o código). Fitas longas atualizam menos vezes por segundo, porque o envio leva cerca de 30 µs por LED: com 512 LEDs são cerca de 43 quadros por segundo, contra 100 com fitas curtas. O comportamento do Wi-Fi com fitas muito longas não foi medido em placa.
-- **Troca da quantidade de LEDs**: o projeto usa a função `updateLength()` da biblioteca Adafruit NeoPixel, que o README da própria biblioteca pede para não usar em código novo. Aqui ela só roda quando você troca a quantidade de LEDs pela página (e ao carregar a quantidade salva, no boot). Trocas muitas vezes seguidas não foram testadas em placa.
+- **Troca da quantidade de LEDs**: o projeto usa a função `updateLength()` da biblioteca Adafruit NeoPixel, que o README da própria biblioteca pede para não usar em código novo (a recomendação dela é criar um novo objeto com `new` e o construtor normal). Aqui ela só roda quando você troca a quantidade de LEDs pela página (e ao carregar a quantidade salva, no boot). Trocas muitas vezes seguidas não foram testadas em placa.
+- **Memória em fitas longas**: no ESP32, a biblioteca Adafruit NeoPixel aloca, no primeiro envio, um bloco contínuo de memória de cerca de 96 bytes por LED (estimativa a partir do código da biblioteca; cerca de 48 KB com 512 LEDs). Esse bloco só cresce e é liberado apenas ao reiniciar. Se não houver memória contínua suficiente, a biblioteca não envia dados e a fita deixa de atualizar, sem mensagem de erro. Com `DEBUG_TELEMETRY` ligado, o cartão **Recursos da placa** mostra o maior bloco livre, para você conferir a folga. Não foi testado em placa com 512 LEDs.
 - **Uma única fita**, em um único pino de dados.
 - **Interface somente em português.**
 - **Áudio do PC**: depende do navegador (Chrome ou similar) e de uma configuração única por ser HTTP. No Android só o microfone está disponível.
