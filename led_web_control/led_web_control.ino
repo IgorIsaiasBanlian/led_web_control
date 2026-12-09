@@ -45,7 +45,8 @@
   PINO DE DADOS DA FITA: escolhido na página (cartão "Fita de LEDs"); ao aplicar, a placa reinicia.
   LED_PIN é só o padrão da 1ª vez.
   QUANTIDADE DE LEDS: escolhida na página (cartão "Fita de LEDs"), de 1 até MAX_LEDS, e fica salva.
-  Todos os efeitos se adaptam ao comprimento escolhido.
+  Todos os efeitos se adaptam ao comprimento escolhido. O máximo oferecido depende da memória livre da placa:
+  o programa confere a memória antes de criar a fita e recusa o que não couber (veja LED_HEAP_RESERVE).
 
   BOTÃO FÍSICO: um aperto liga/desliga a fita. Por padrão usa o botão BOOT da placa (GPIO9); para
   usar um botão externo, troque BUTTON_PIN na seção CONFIGURAÇÕES. O botão RST não pode ser usado:
@@ -101,6 +102,7 @@
 #include <esp_random.h>
 #include <esp_system.h>   // esp_reset_reason(): detecta reinício por queda de tensão (brownout)
 #include <driver/gpio.h>    // gpio_reset_pin(): desconecta um pino de qualquer sinal de periférico
+#include <new>               // std::nothrow: criar a fita sem derrubar o programa se faltar memória
 #include <Preferences.h>
 #include <Adafruit_NeoPixel.h>
 #include <math.h>
@@ -187,6 +189,17 @@
 #if (MAX_LEDS < 1) || (MAX_LEDS > 2000) || (DEFAULT_LEDS < 1) || (DEFAULT_LEDS > MAX_LEDS)
   #error "MAX_LEDS deve ficar entre 1 e 2000 e DEFAULT_LEDS entre 1 e MAX_LEDS."
 #endif
+// Memória: no ESP32 cada LED consome ~99 bytes: 3 do buffer de pixels + ~96 do bloco de transmissão que a biblioteca NeoPixel
+// aloca no 1º envio (24 bits x 4 bytes por símbolo do periférico RMT). Se esse bloco não couber na memória, a biblioteca NÃO envia
+// dados e a fita para sem nenhum aviso. Por isso, antes de criar a fita o programa confere a memória livre de verdade e só aceita
+// uma quantidade que caiba, mantendo LED_HEAP_RESERVE bytes livres para o Wi-Fi e o servidor Web.
+#ifndef LED_HEAP_RESERVE
+#define LED_HEAP_RESERVE 32768
+#endif
+#define LED_PX_BYTES_PER_LED   3
+#define LED_RMT_BYTES_PER_LED  96
+#define LED_BYTES_PER_LED      (LED_PX_BYTES_PER_LED + LED_RMT_BYTES_PER_LED)
+#define LED_OVERHEAD_BYTES     256
 #define LED_TYPE         (NEO_GRB + NEO_KHZ800)  // Se as cores saírem trocadas, tente NEO_RGB
 
 // Brilho real (0-255) que corresponde a 100% no slider.
@@ -271,7 +284,9 @@ const char* STA_PASS = "";
 #if (LED_PIN == 2) || (LED_PIN == 8) || (LED_PIN == 9)
   #warning "LED_PIN e um pino de inicializacao (GPIO 2, 8 ou 9): a fita ligada nele pode atrapalhar o boot. Prefira 3 a 7 ou 10."
 #endif
-Adafruit_NeoPixel strip(DEFAULT_LEDS, LED_PIN, LED_TYPE);
+// A fita é criada com "new" e o construtor normal (como a Adafruit recomenda), depois de ler a quantidade e o pino salvos.
+// Para trocar a quantidade de LEDs ela é destruída e recriada: o programa NÃO usa updateLength().
+Adafruit_NeoPixel* strip = nullptr;
 int numLeds = DEFAULT_LEDS;                    // quantidade ATUAL de LEDs (escolhida na página)
 int ledPin  = LED_PIN;                         // pino de dados ATUAL da fita (escolhido na página; vale após reiniciar)
 bool     pinRestart   = false;                 // true = o pino foi trocado: a placa reinicia em instantes
@@ -1401,7 +1416,7 @@ R"rawliteral(</style>
     <input id="nled" type="number" inputmode="numeric" min="1" max="512" step="1" autocomplete="off" placeholder="Quantidade de LEDs">
     <button id="bN" style="width:100%;margin-top:8px">Aplicar quantidade</button>
     <div class="note" id="nMsg"></div>
-    <div class="note">Ao trocar, a fita é apagada e todos os efeitos se adaptam ao novo comprimento. Cada LED pode puxar até 60 mA no branco total: confira se a sua fonte aguenta a quantidade escolhida.</div>
+    <div class="note">Ao trocar, a fita é apagada e todos os efeitos se adaptam ao novo comprimento. O máximo oferecido depende da memória livre da placa. Cada LED pode puxar até 60 mA no branco total: confira se a sua fonte aguenta a quantidade escolhida.</div>
     <div class="row" style="margin-top:18px"><span>Pino de dados da fita</span><b id="pinInfo"></b></div>
     <select id="pinSel" autocomplete="off"></select>
     <button id="bPin" style="width:100%;margin-top:8px">Aplicar pino e reiniciar a placa</button>
@@ -1538,6 +1553,7 @@ const modes = fxNames.concat(audNames);
 const presets = ["#ff0000","#00ff00","#0000ff","#00ffff","#ff00ff","#ffff00","#ffffff"];
 let st = {on:1,r:255,g:0,b:120,br:60,mode:0,sp:50,n:32,nmax:512};
 let nDirty = false;                      // true enquanto você está digitando a quantidade de LEDs
+let nredShown = false;                   // true depois de avisar que o boot reduziu a quantidade de LEDs
 let pinDirty = false, pinKey = "";       // pino: true enquanto você escolhe na lista; pinKey = lista de pinos já exibida
 let ws = null, pend = {}, lastSend = 0, tm = null, lastUser = 0, gotFirst = false;
 
@@ -1554,6 +1570,10 @@ function render(){
     $("nledInfo").textContent = st.n + (st.n === 1 ? " LED" : " LEDs");
     if(st.nmax) $("nled").max = st.nmax;
     if(!nDirty) $("nled").value = st.n;
+    if(st.nred && !nredShown){
+      nredShown = true;
+      $("nMsg").textContent = "Atenção: a fita foi limitada a " + st.n + " LEDs porque a memória livre não comportou " + st.nred + ".";
+    }
   }
   if(st.pins){
     const key = st.pins.join(",");
@@ -1673,15 +1693,24 @@ $("bPin").onclick = () => {
 };
 // Quantidade de LEDs: só vale ao tocar em "Aplicar" (assim números pela metade, enquanto você digita, não chegam à placa)
 $("nled").oninput = () => { nDirty = true; };
-$("bN").onclick = () => {
+$("bN").onclick = async () => {
   const msg = t => { $("nMsg").textContent = t; };
   const raw = String($("nled").value).trim();
   const v = Number(raw);
   const max = st.nmax || 512;
   if(raw === "" || !Number.isInteger(v) || v < 1 || v > max){ msg("Digite um número inteiro de 1 a " + max + "."); return; }
-  st.n = v; nDirty = false; render();
-  tx({n: v});
-  msg("Pronto: a fita agora tem " + v + (v === 1 ? " LED." : " LEDs."));
+  msg("Aplicando...");
+  try{
+    // a quantidade é pedida por HTTP (e não pelo WebSocket) porque a placa pode RECUSAR por falta de memória, e a resposta diz isso
+    const r = await api("/api/leds", {method:"POST", body:new URLSearchParams({n:v})});
+    const j = await r.json().catch(() => ({}));
+    if(typeof j.nmax === "number") st.nmax = j.nmax;
+    if(typeof j.n === "number") st.n = j.n;
+    nDirty = false; st.nred = 0; render();
+    if(r.ok && j.ok) msg("Pronto: a fita agora tem " + st.n + (st.n === 1 ? " LED." : " LEDs."));
+    else if(r.status === 409) msg("Memória insuficiente para " + v + " LEDs. A fita continua com " + st.n + ". O máximo possível agora é " + st.nmax + ".");
+    else msg("Não foi possível aplicar a quantidade.");
+  }catch(e){ msg("Erro de comunicação com o dispositivo."); }
 };
 
 // ---------------------------- Áudio / VU ----------------------------
@@ -2344,7 +2373,7 @@ static inline uint8_t ditherCh(int i, int c, uint8_t v) {
   return o > 255 ? 255 : (uint8_t)o;
 }
 static void putPx(int i, uint8_t r, uint8_t g, uint8_t b) {
-  strip.setPixelColor(i, ditherCh(i, 0, r), ditherCh(i, 1, g), ditherCh(i, 2, b));
+  strip->setPixelColor(i, ditherCh(i, 0, r), ditherCh(i, 1, g), ditherCh(i, 2, b));
 }
 
 // "Tempo da animação": o slider de velocidade acelera/desacelera as simulações físicas
@@ -2406,22 +2435,79 @@ static void ledsRecalc() {
   uint32_t baseUs = (uint32_t)FRAME_MS * 1000UL;
   gFrameUs = minUs > baseUs ? minUs : baseUs;
 }
-// Troca a quantidade de LEDs com a fita ligada. Primeiro manda um quadro APAGADO com o comprimento antigo:
-// os LEDs que ficarem de fora do novo comprimento não receberiam mais dados e manteriam a última cor.
-static void ledsApplyCount(int n) {
-  if (n < 1) n = 1;
+// ---- Memória disponível para a fita ----
+static int ledsReducedFrom = 0;                  // > 0: no boot a quantidade salva não coube na memória e foi reduzida (valor pedido)
+// Quantos LEDs cabem na memória AGORA. São duas alocações separadas: os pixels (3 bytes por LED) e o bloco de transmissão da
+// biblioteca (96 bytes por LED, contínuo). Restrições: (1) o total, depois de deixar a folga LED_HEAP_RESERVE livre; (2) o bloco
+// de transmissão cabe no maior bloco contínuo livre OU cabe num bloco que a biblioteca já tem reservado e vai reaproveitar.
+// extraFree: memória que será liberada/reaproveitada (a da fita atual, ao ser destruída). reusableBlock: tamanho do bloco de
+// transmissão que a biblioteca já mantém reservado.
+static int ledsFitMem(size_t extraFree, size_t reusableBlock) {
+  size_t freeH    = (size_t)ESP.getFreeHeap() + extraFree;
+  size_t largest  = ESP.getMaxAllocHeap();
+  if (freeH <= (size_t)LED_HEAP_RESERVE + LED_OVERHEAD_BYTES) return 0;
+  int byTotal = (int)((freeH - LED_HEAP_RESERVE - LED_OVERHEAD_BYTES) / LED_BYTES_PER_LED);
+  int byBlock = largest > LED_OVERHEAD_BYTES ? (int)((largest - LED_OVERHEAD_BYTES) / LED_BYTES_PER_LED) : 0;
+  int byReuse = (int)(reusableBlock / LED_RMT_BYTES_PER_LED);
+  if (byReuse > byBlock) byBlock = byReuse;
+  return byTotal < byBlock ? byTotal : byBlock;
+}
+// Maior quantidade que dá para pedir agora (é o "máximo" que a página oferece). Nunca fica abaixo da quantidade em uso.
+static int ledsFeasibleMax() {
+  int n = ledsFitMem((size_t)numLeds * LED_BYTES_PER_LED, (size_t)numLeds * LED_RMT_BYTES_PER_LED);   // o que a fita atual libera ao ser destruída
   if (n > MAX_LEDS) n = MAX_LEDS;
-  if (n == numLeds) return;
-  strip.clear();
-  strip.show();
-  strip.updateLength(n);
+  if (n < numLeds)  n = numLeds;
+  return n;
+}
+// Cria a fita (supõe que não existe uma) com até "wanted" LEDs, conferindo a memória livre de verdade ANTES. Devolve a quantidade
+// criada, que é menor que "wanted" se faltar memória. O 1º envio (que aloca o bloco da biblioteca) é feito logo em seguida.
+// "reusable" = bytes que a biblioteca ainda mantém reservados e vai reaproveitar (versões antigas não os devolvem ao destruir a fita).
+static int ledsBuild(int wanted, size_t reusable = 0) {
+  int n = wanted;
+  int fit = ledsFitMem(reusable, reusable);
+  if (n > fit) n = fit;
+  if (n < 1) n = 1;
+  strip = new (std::nothrow) Adafruit_NeoPixel(n, ledPin, LED_TYPE);
+  if (!strip) { delay(500); ESP.restart(); }     // nem o objeto coube (não deveria acontecer, há folga): reinicia
+  strip->begin();
+  strip->clear();
+  strip->show();
   numLeds = n;
   ledsRecalc();
   resetEffects();
   ditherInit();
   forceRender = true;
+  return n;
+}
+// Pedido de nova quantidade de LEDs com a fita ligada. Devolve true se a fita ficou com n LEDs. Se não houver memória, recusa e
+// mantém a fita como estava. Primeiro manda um quadro APAGADO com o comprimento antigo (os LEDs que ficarem de fora do novo
+// comprimento não receberiam mais dados e manteriam a última cor); depois destrói e recria a fita.
+static bool ledsRequest(int n) {
+  if (n < 1 || n > MAX_LEDS) return false;
+  if (n == numLeds) return true;
+  if (n > ledsFeasibleMax()) return false;       // recusa sem tocar na fita
+  int old = numLeds;
+  strip->clear();
+  strip->show();
+  uint32_t freeBefore = ESP.getFreeHeap();
+  delete strip;                                  // libera os pixels e (nas versões novas da biblioteca) o bloco de transmissão
+  strip = nullptr;
+  // Versões antigas da biblioteca NÃO devolvem o bloco ao destruir a fita (ele fica reservado e é reaproveitado no próximo envio).
+  // Se a memória livre não subiu o equivalente ao bloco, ele ainda está reservado: conta como reaproveitável (assim diminuir nunca é recusado).
+  uint32_t freeAfter = ESP.getFreeHeap();
+  size_t freed    = freeAfter > freeBefore ? (size_t)(freeAfter - freeBefore) : 0;
+  size_t blockOld = (size_t)old * LED_RMT_BYTES_PER_LED;
+  size_t reusable = (freed >= blockOld * 3 / 4) ? 0 : blockOld;
+  int got = ledsBuild(n, reusable);              // confere a memória de novo, agora com a fita antiga já liberada
+  if (got != n) {                                // a memória real não deu: volta ao tamanho antigo
+    delete strip;
+    strip = nullptr;
+    ledsBuild(old, reusable);
+  }
+  ledsReducedFrom = 0;
   dirty = true;
   lastChange = millis();
+  return got == n;
 }
 
 // ---- Fogo (estilo "Fire2012": esfria, sobe o calor, nascem faíscas na base) ----
@@ -2505,7 +2591,7 @@ static void fxScanner() {
 
 // ---- Fogos de artifício 1D: foguete sobe, explode em faíscas coloridas ----
 static void fireworkExplode(float pos) {
-  uint32_t c = strip.ColorHSV((uint16_t)random(65536), 255, 255);
+  uint32_t c = strip->ColorHSV((uint16_t)random(65536), 255, 255);
   uint8_t r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
   int n = (int)((14 + (int)random(7)) * fmaxf(1.0f, sqrtf(gLenScale)));   // mais faíscas em fita mais longa
   if (n > MAX_SPARKS) n = MAX_SPARKS;
@@ -2603,7 +2689,7 @@ static void fxSunrise() {
 
 // ---- Efeitos com música ----
 static void vuRgb(float pos, uint8_t& r, uint8_t& g, uint8_t& b) {   // verde (0) -> amarelo -> vermelho (1)
-  uint32_t c = strip.ColorHSV((uint16_t)((1.0f - pos) * 21845.0f), 255, 255);
+  uint32_t c = strip->ColorHSV((uint16_t)((1.0f - pos) * 21845.0f), 255, 255);
   r = (c >> 16) & 255; g = (c >> 8) & 255; b = c & 255;
 }
 
@@ -2638,7 +2724,7 @@ static void fxGravfreq() {
     float target = bi * 3400.0f;
     gfHue += (target - gfHue) * (1.0f - expf(-gDt * 12.0f));
   }
-  uint32_t c = strip.ColorHSV((uint16_t)gfHue, 255, 255);
+  uint32_t c = strip->ColorHSV((uint16_t)gfHue, 255, 255);
   drawCenterBar(lvl / 255.0f, peak / 255.0f, true, (c >> 16) & 255, (c >> 8) & 255, c & 255);
 }
 
@@ -2666,7 +2752,7 @@ static void fxBeatRipples() {
     float fade = 1.0f - p.r / (half + 4.0f * w);
     if (fade <= 0.02f) { p.on = false; continue; }
     float a = p.amp * fade;
-    uint32_t c = strip.ColorHSV(p.hue, 255, 255);
+    uint32_t c = strip->ColorHSV(p.hue, 255, 255);
     float R = (c >> 16) & 255, G = (c >> 8) & 255, B = c & 255;
     // Perfil contínuo: frente nítida (1 LED) e cauda que cai suavemente. A largura acompanha o comprimento da fita,
     // então a onda continua uma faixa contínua mesmo quando anda vários LEDs por quadro (fita longa).
@@ -2689,7 +2775,7 @@ static void fxBeatRipples() {
     }
   }
   float glow = (lvl / 255.0f) * (lvl / 255.0f) * 0.25f;     // brilho suave no centro, para nunca ficar "morto"
-  uint32_t gc = strip.ColorHSV((uint16_t)(pulseHue - 9000), 255, 255);
+  uint32_t gc = strip->ColorHSV((uint16_t)(pulseHue - 9000), 255, 255);
   accAdd(half, (gc >> 16) & 255, (gc >> 8) & 255, gc & 255, glow * 2.0f);
   accFlush();
 }
@@ -2726,7 +2812,7 @@ void renderEffect(int whole, int wholeS) {     // whole = passos de tempo; whole
       uint16_t base = (uint16_t)((uint32_t)(phase * 512.0f));
       for (int i = 0; i < numLeds; i++) {
         uint16_t hue = base + (uint16_t)(i * (65536UL / numLeds));
-        uint32_t c = strip.ColorHSV(hue, 255, 255);
+        uint32_t c = strip->ColorHSV(hue, 255, 255);
         put(i, (c >> 16) & 255, (c >> 8) & 255, c & 255);
       }
       break;
@@ -2792,7 +2878,7 @@ void renderEffect(int whole, int wholeS) {     // whole = passos de tempo; whole
       const float vuDen = numLeds > 1 ? (float)(numLeds - 1) : 1.0f;
       auto vuColor = [&](int i) -> uint32_t {
         float pos = (float)i / vuDen;
-        return strip.ColorHSV((uint16_t)((1.0f - pos) * 21845.0f), 255, 255);
+        return strip->ColorHSV((uint16_t)((1.0f - pos) * 21845.0f), 255, 255);
       };
       float n = lvl / 255.0f * numLeds;
       int full = (int)n;
@@ -2817,7 +2903,7 @@ void renderEffect(int whole, int wholeS) {     // whole = passos de tempo; whole
         int b = (int)(d * NUM_BANDS);
         if (b >= NUM_BANDS) b = NUM_BANDS - 1;
         float v = bandSm[b] / 255.0f;
-        uint32_t c = strip.ColorHSV((uint16_t)(b * 3400), 255, (uint8_t)(v * 255.0f));
+        uint32_t c = strip->ColorHSV((uint16_t)(b * 3400), 255, (uint8_t)(v * 255.0f));
         put(i, (c >> 16) & 255, (c >> 8) & 255, c & 255);
       }
       break;
@@ -2834,7 +2920,7 @@ void renderEffect(int whole, int wholeS) {     // whole = passos de tempo; whole
     case 16: fxBeatRipples();    break;   // Ondas na batida
     case 17: fxSoundColor();     break;   // Cor pelo som
   }
-  strip.show();
+  strip->show();
 }
 
 // ---------------------------- Persistência ----------------------------
@@ -2852,7 +2938,7 @@ void loadState() {
   prefs.end();
   if (n < 1 || n > MAX_LEDS) n = DEFAULT_LEDS;
   ledPin = ledPinAllowed(pin) ? pin : LED_PIN;                // valor salvo inválido: volta ao padrão do código
-  if (n != numLeds) { numLeds = n; strip.updateLength(n); }
+  numLeds = n;                                                // a fita é criada no setup() com esta quantidade
   ledsRecalc();
   if (st.mode >= FIRST_AUDIO_MODE) st.mode = 0;   // modos de áudio dependem da página aberta
   if (st.sp < 1) st.sp = 1;
@@ -2882,7 +2968,8 @@ String stateJson() {
   j += "\"b\":"    + String(st.b) + ",";
   j += "\"br\":"   + String(st.br) + ",";
   j += "\"mode\":" + String(st.mode) + ",";
-  j += "\"n\":" + String(numLeds) + ",\"nmax\":" + String(MAX_LEDS) + ",";
+  j += "\"n\":" + String(numLeds) + ",\"nmax\":" + String(ledsFeasibleMax()) + ",";
+  if (ledsReducedFrom > 0) j += "\"nred\":" + String(ledsReducedFrom) + ",";
   j += "\"pin\":" + String(ledPin) + ",\"pins\":[";
   { bool firstPin = true; for (int p = 0; p <= 21; p++) if (ledPinAllowed(p)) { if (!firstPin) j += ","; j += String(p); firstPin = false; } }
   j += "],";
@@ -2903,7 +2990,7 @@ void applyKV(const String& k, int v) {
   else if (k == "b")    st.b    = constrain(v, 0, 255);
   else if (k == "br")   st.br   = constrain(v, 0, 100);
   else if (k == "sp")   st.sp   = constrain(v, 1, 100);
-  else if (k == "n")    { if (v >= 1 && v <= MAX_LEDS) ledsApplyCount(v); }   // quantidade de LEDs (valor inválido é ignorado)
+  else if (k == "n")    { if (v >= 1 && v <= MAX_LEDS) ledsRequest(v); }      // quantidade de LEDs (inválido ou sem memória: ignorado; use /api/leds para saber o resultado)
   else if (k == "pin")  {                                                   // pino de dados da fita: grava e REINICIA (a biblioteca liga o pino ao hardware no boot)
     if (ledPinAllowed(v) && v != ledPin) {
       ledPin = v;
@@ -3121,6 +3208,18 @@ void handleWifiPowerKeep() {
   sendJson(200, "{\"ok\":1}");
 }
 
+// POST /api/leds  n=<quantidade>: troca a quantidade de LEDs e RESPONDE se foi aceita (pode ser recusada por falta de memória)
+void handleLeds() {
+  if (!httpAuthed()) { sendJson(401, "{\"err\":\"auth\"}"); return; }
+  String a = server.arg("n");
+  int n = intText(a) ? (int)a.toInt() : 0;
+  if (n < 1 || n > MAX_LEDS) { sendJson(400, "{\"ok\":0,\"err\":\"params\"}"); return; }
+  bool ok = ledsRequest(n);
+  String j = String("{\"ok\":") + (ok ? "1" : "0") + ",\"n\":" + String(numLeds) + ",\"nmax\":" + String(ledsFeasibleMax()) + (ok ? "" : ",\"err\":\"mem\"") + "}";
+  sendJson(ok ? 200 : 409, j);
+  if (ok) broadcastToOthers(255);                 // as outras páginas abertas atualizam a quantidade
+}
+
 void handleChallenge() {
   char n[33];
   uint32_t wait = 0;
@@ -3179,11 +3278,11 @@ void setup() {
 
   loadState();                    // lê tudo o que foi salvo (inclusive pino e quantidade de LEDs) ANTES de ligar a fita
   ledPinsRelease();               // desconecta os pinos usados antes (a ligação sobrevive ao reinício por software)
-  strip.setPin(ledPin);           // pino de dados escolhido na página (precisa vir antes do begin)
-  strip.begin();
-  strip.clear();
-  strip.show();
-  ditherInit();
+  {                               // cria a fita com a quantidade e o pino salvos (a memória livre é conferida antes)
+    int wanted = numLeds;
+    ledsBuild(wanted);
+    if (numLeds < wanted) ledsReducedFrom = wanted;   // não coube: a página avisa
+  }
 #if BUTTON_ENABLED
   buttonInit();
 #endif
@@ -3215,26 +3314,26 @@ void setup() {
   ArduinoOTA.onStart([]() {
     otaBusy = true;
     otaLastLit = -1;
-    strip.clear();
-    strip.show();
+    strip->clear();
+    strip->show();
     DBG_PRINTLN("OTA: atualizando...");
   });
   ArduinoOTA.onProgress([](unsigned int done, unsigned int total) {
     int lit = (int)((uint64_t)done * numLeds / total);
     if (lit != otaLastLit) {              // barra azul de progresso na fita
       otaLastLit = lit;
-      for (int i = 0; i < numLeds; i++) strip.setPixelColor(i, i < lit ? strip.Color(0, 0, 60) : 0);
-      strip.show();
+      for (int i = 0; i < numLeds; i++) strip->setPixelColor(i, i < lit ? strip->Color(0, 0, 60) : 0);
+      strip->show();
     }
   });
   ArduinoOTA.onEnd([]() {
-    for (int i = 0; i < numLeds; i++) strip.setPixelColor(i, strip.Color(0, 60, 0));
-    strip.show();
+    for (int i = 0; i < numLeds; i++) strip->setPixelColor(i, strip->Color(0, 60, 0));
+    strip->show();
     DBG_PRINTLN("OTA: concluido, reiniciando.");
   });
   ArduinoOTA.onError([](ota_error_t err) {
-    for (int i = 0; i < numLeds; i++) strip.setPixelColor(i, strip.Color(60, 0, 0));
-    strip.show();
+    for (int i = 0; i < numLeds; i++) strip->setPixelColor(i, strip->Color(60, 0, 0));
+    strip->show();
     DBG_PRINTF("OTA: erro %u\n", (unsigned)err);
     (void)err;
     delay(1500);
@@ -3263,6 +3362,7 @@ void setup() {
   server.on("/api/wifi/forget", HTTP_POST, handleWifiForget);
   server.on("/api/wifi/power", HTTP_POST, handleWifiPower);
   server.on("/api/wifi/power/keep", HTTP_POST, handleWifiPowerKeep);
+  server.on("/api/leds", HTTP_POST, handleLeds);
   server.on("/favicon.ico", HTTP_GET, []() { server.send(204); });
   server.onNotFound([]() { server.send(404, "text/plain", "Not found"); });
   server.begin();
@@ -3283,8 +3383,8 @@ void loop() {
   wpTick();
   if (pinRestart && (int32_t)(millis() - pinRestartAt) >= 0) {   // pino trocado: apaga a fita (no pino antigo), grava e reinicia
     pinRestart = false;                                         // dispara uma única vez
-    strip.clear();
-    strip.show();
+    strip->clear();
+    strip->show();
     ledPinsRelease();                                           // solta o pino antigo (ledPin já é o novo)
     saveState();
     delay(100);
@@ -3298,8 +3398,8 @@ void loop() {
 
   if (!st.on) {
     if (!wasOff) {
-      strip.clear();
-      strip.show();
+      strip->clear();
+      strip->show();
       wasOff = true;
     }
     lastFrameUs = nowUs;

@@ -55,7 +55,7 @@ Como funciona, em resumo:
 
 ### Quantidade de LEDs e pino de dados
 
-- Você escolhe pela página quantos LEDs a fita tem (de 1 a 512 por padrão). Todos os efeitos se adaptam ao comprimento: uma varredura leva o mesmo tempo numa fita curta ou longa, e caudas, faíscas e ondas acompanham o tamanho.
+- Você escolhe pela página quantos LEDs a fita tem (de 1 a 512 por padrão). Todos os efeitos se adaptam ao comprimento: uma varredura leva o mesmo tempo numa fita curta ou longa, e caudas, faíscas e ondas acompanham o tamanho. A placa confere a memória livre antes de criar a fita e só aceita o que cabe: a página oferece o máximo possível naquele momento e avisa se um pedido for recusado.
 - Você escolhe pela página em qual pino da placa está o fio de dados. Ao aplicar, a placa reinicia sozinha e a página reconecta em alguns segundos.
 
 ### Efeitos
@@ -210,7 +210,7 @@ Tudo abaixo é feito sem regravar a placa, e os valores ficam salvos na memória
 | Brilho e velocidade | Brilho de 0 a 100% e velocidade dos efeitos de 1 a 100 |
 | Efeito | Os 11 efeitos animados |
 | Música (VU) | Fonte do som (Áudio do PC ou Microfone), os 7 efeitos musicais, sensibilidade e ajuste automático de ganho |
-| Fita de LEDs | Quantidade de LEDs (de 1 até `MAX_LEDS`) e pino de dados da fita (a placa reinicia ao aplicar) |
+| Fita de LEDs | Quantidade de LEDs (de 1 até o menor valor entre `MAX_LEDS` e o que a memória livre comporta) e pino de dados da fita (a placa reinicia ao aplicar o pino) |
 | Rede Wi-Fi | Procurar redes, conectar, esquecer a rede salva e ajustar a potência do Wi-Fi da placa |
 | Conta | Alterar usuário e senha e sair da sessão |
 
@@ -235,7 +235,8 @@ As opções ficam na seção `CONFIGURAÇÕES`, no topo de `led_web_control.ino`
 
 | Opção | Padrão | Descrição |
 |-------|--------|-----------|
-| `MAX_LEDS` | `512` | Máximo de LEDs que a página aceita (de 1 a 2000). Cada LED usa cerca de 130 bytes de RAM (cerca de 30 do programa e cerca de 100 da biblioteca): com 512 LEDs são cerca de 65 KB. Veja a limitação de memória abaixo |
+| `MAX_LEDS` | `512` | Limite máximo do programa (de 1 a 2000). A quantidade realmente aceita também depende da memória livre. Cada LED usa cerca de 130 bytes de RAM (cerca de 30 do programa e cerca de 100 da biblioteca): com 512 LEDs são cerca de 65 KB. Veja a limitação de memória abaixo |
+| `LED_HEAP_RESERVE` | `32768` | Memória livre, em bytes, que o programa sempre deixa de folga para o Wi-Fi e o servidor Web ao calcular quantos LEDs cabem. Aumente se a placa ficar instável com fitas longas |
 | `DEFAULT_LEDS` | `32` | Quantidade inicial, antes de você escolher pela página |
 | `LED_TYPE` | `NEO_GRB + NEO_KHZ800` | Ordem das cores e velocidade da fita. Se as cores saírem trocadas, tente `NEO_RGB` |
 | `BRIGHTNESS_LIMIT` | `255` | Brilho real (0 a 255) que corresponde a 100% no slider |
@@ -314,8 +315,9 @@ Este projeto foi pensado para uso **doméstico, em rede confiável**.
 - **Um só rádio**: a rede própria acompanha o canal do roteador quando a placa se conecta a ele. Por isso a placa só tenta conectar ao roteador quando nenhum aparelho está usando a rede própria, e demora um pouco mais para voltar ao roteador depois que o último aparelho sai.
 - **Rede própria sempre ligada**: o rádio nunca "dorme", o que mantém a resposta rápida, mas faz a placa esquentar mais. As Super Mini são especialmente sensíveis a isso, e o ajuste de potência pela página existe por esse motivo.
 - **Quantidade de LEDs**: o limite é `MAX_LEDS` (512 por padrão, até 2000 editando o código). Fitas longas atualizam menos vezes por segundo, porque o envio leva cerca de 30 µs por LED: com 512 LEDs são cerca de 43 quadros por segundo, contra 100 com fitas curtas. O comportamento do Wi-Fi com fitas muito longas não foi medido em placa.
-- **Troca da quantidade de LEDs**: o projeto usa a função `updateLength()` da biblioteca Adafruit NeoPixel, que o README da própria biblioteca pede para não usar em código novo (a recomendação dela é criar um novo objeto com `new` e o construtor normal). Aqui ela só roda quando você troca a quantidade de LEDs pela página (e ao carregar a quantidade salva, no boot). Trocas muitas vezes seguidas não foram testadas em placa.
-- **Memória em fitas longas**: no ESP32, a biblioteca Adafruit NeoPixel aloca, no primeiro envio, um bloco contínuo de memória de cerca de 96 bytes por LED (estimativa a partir do código da biblioteca; cerca de 48 KB com 512 LEDs). Esse bloco só cresce e é liberado apenas ao reiniciar. Se não houver memória contínua suficiente, a biblioteca não envia dados e a fita deixa de atualizar, sem mensagem de erro. Com `DEBUG_TELEMETRY` ligado, o cartão **Recursos da placa** mostra o maior bloco livre, para você conferir a folga. Não foi testado em placa com 512 LEDs.
+- **Troca da quantidade de LEDs**: a fita é destruída e recriada com `new`, que é o jeito que o README da biblioteca Adafruit NeoPixel recomenda no lugar de `updateLength()`. Durante alguns milissegundos o pino de dados fica solto, o que pode causar um tremido breve na fita. Trocas muitas vezes seguidas não foram testadas em placa.
+- **Memória em fitas longas**: no ESP32, a biblioteca Adafruit NeoPixel aloca, no primeiro envio, um bloco contínuo de cerca de 96 bytes por LED (estimativa a partir do código da biblioteca: cerca de 48 KB com 512 LEDs) e, se não conseguir, **não envia nada e não avisa**. Para evitar isso, o programa mede a memória livre e o maior bloco contínuo antes de criar a fita, deixa `LED_HEAP_RESERVE` bytes de folga e recusa o que não couber: a página oferece só o máximo possível naquele momento e mostra uma mensagem se um pedido for recusado. No boot, se a quantidade salva não couber, ela é reduzida e a página avisa. Essas contas são estimativas e não foram validadas em placa, e a folga padrão de 32 KB é um palpite razoável, não uma medida. Com `DEBUG_TELEMETRY` ligado, o cartão **Recursos da placa** mostra a memória livre e o maior bloco, para você conferir a folga.
+- **Alternativa que não foi adotada**: existe uma forma de enviar os dados sem esse bloco grande, usada pelo componente `led_strip` da Espressif (periférico RMT com *encoder* em fluxo, ou SPI com DMA). Ela exige um driver próprio, não existe na biblioteca da Adafruit e depende da versão do Arduino-ESP32; com o RMT em fluxo, a Espressif alerta para falhas se as interrupções atrasarem, e o Wi-Fi fica sempre ativo neste projeto. Por isso não foi incluída sem testes em placa.
 - **Uma única fita**, em um único pino de dados.
 - **Interface somente em português.**
 - **Áudio do PC**: depende do navegador (Chrome ou similar) e de uma configuração única por ser HTTP. No Android só o microfone está disponível.
@@ -355,6 +357,7 @@ Todas, exceto a página e o login, exigem o cabeçalho `X-Auth` com o token da s
 | `/api/login` | GET | Conclui o login e devolve o token |
 | `/api/logout` | POST | Encerra a sessão |
 | `/api/passwd` | POST | Altera usuário e senha |
+| `/api/leds` | POST | Troca a quantidade de LEDs (`n=<quantidade>`) e responde se foi aceita (`409` se não houver memória) |
 | `/api/wifi/status` | GET | Estado da conexão Wi-Fi, canal e potência |
 | `/api/wifi/scan` | GET, POST | Inicia a procura de redes (POST) e lê o resultado (GET) |
 | `/api/wifi/connect` | POST | Conecta a uma rede |
@@ -366,7 +369,7 @@ Todas, exceto a página e o login, exigem o cabeçalho `X-Auth` com o token da s
 ### WebSocket (porta 81)
 
 - A primeira mensagem precisa ser `auth=<token>`. Antes disso, comandos são ignorados.
-- Depois, os comandos são texto no formato `chave=valor&chave=valor`. As chaves aceitas são `on`, `r`, `g`, `b`, `br`, `sp`, `mode`, `n` (quantidade de LEDs) e `pin` (pino de dados).
+- Depois, os comandos são texto no formato `chave=valor&chave=valor`. As chaves aceitas são `on`, `r`, `g`, `b`, `br`, `sp`, `mode`, `n` (quantidade de LEDs) e `pin` (pino de dados). Um pedido de quantidade que não cabe na memória é ignorado em silêncio por esse caminho; use `POST /api/leds` para receber a resposta.
 - Mensagens binárias carregam o áudio analisado pela página: 1 byte com o nível geral, 16 bytes com as faixas de frequência e, opcionalmente, 1 byte com a força da batida detectada.
 
 Exemplo de comando:
