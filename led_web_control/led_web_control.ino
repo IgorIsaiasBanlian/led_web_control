@@ -127,6 +127,17 @@
   // Para mudar o padrão no código, descomente: #define WIFI_TX_POWER WIFI_POWER_13dBm
 #endif
 
+// GPIO do LED comum da placa, ou -1 se não houver/for desconhecido. A página marca esse pino na lista, porque ligar o fio
+// de dados nele faz o LED da placa acender junto com os dados. LILYGO T8-C3 V1.0: LED verde no GPIO3 (nível alto acende).
+// ESP32-C3 Super Mini: LED azul no GPIO8 (nível baixo acende). Confira a sua placa e ajuste se for diferente.
+#ifndef ONBOARD_LED_PIN
+  #if BOARD_PROFILE_SUPERMINI
+    #define ONBOARD_LED_PIN 8
+  #else
+    #define ONBOARD_LED_PIN 3
+  #endif
+#endif
+
 // Frequência da CPU em MHz: 160 (padrão), 120 ou 80. Menos MHz = menos consumo e calor, mas cada
 // quadro de animação demora mais (com DEBUG_TELEMETRY 1, veja "Recursos da placa" na página para medir).
 #ifndef CPU_MHZ
@@ -310,6 +321,9 @@ static bool ledPinAllowed(int p) {
 // SOBREVIVE ao reinício por software. Como o sinal é sempre o mesmo, cada pino já usado continuaria enviando os dados
 // da fita (a fita passaria a funcionar em TODOS os pinos usados antes). Por isso, a cada boot (e antes de reiniciar)
 // todos os outros pinos da lista são desconectados com gpio_reset_pin(). Nunca toca nos pinos 9, 11-19 nem no do botão.
+// ATENÇÃO: gpio_reset_pin() deixa o pull-up interno LIGADO. Em pino com LED da placa (GPIO3 da LILYGO T8-C3: LED verde que
+// acende em nível alto) esse pull-up passa uma corrente pequena pelo LED e o deixa aceso fraco o tempo todo. Por isso, logo
+// depois, o pull-up é desligado (pino flutuante: não alimenta nada que esteja ligado nele).
 static void ledPinsRelease() {
   for (int p = 0; p <= 21; p++) {
     if (p == ledPin || p == 9 || !ledPinAllowed(p)) continue;
@@ -317,6 +331,7 @@ static void ledPinsRelease() {
     if (p == 20 || p == 21) continue;            // sem USB CDC, o Serial do diagnóstico usa a UART0 nestes pinos
 #endif
     gpio_reset_pin((gpio_num_t)p);
+    gpio_set_pull_mode((gpio_num_t)p, GPIO_FLOATING);
   }
 }
 WebServer server(80);              // só entrega a página
@@ -1576,13 +1591,14 @@ function render(){
     }
   }
   if(st.pins){
-    const key = st.pins.join(",");
+    const key = st.pins.join(",") + "|" + (st.pled === undefined ? "" : st.pled);
     if(key !== pinKey){                      // monta a lista só quando ela muda
       pinKey = key;
       $("pinSel").textContent = "";
       st.pins.forEach(p => {
         const op = document.createElement("option");
-        op.value = String(p); op.textContent = PIN_LABEL[p] || ("GPIO " + p);
+        op.value = String(p);
+        op.textContent = (st.pled === p) ? "GPIO " + p + " (LED da placa: acende junto com os dados da fita" + ((p === 2 || p === 8) ? "; pino de inicialização" : "") + ")" : (PIN_LABEL[p] || ("GPIO " + p));
         $("pinSel").appendChild(op);
       });
     }
@@ -1679,7 +1695,7 @@ $("sp").oninput = e=>{ st.sp=+e.target.value; $("spv").textContent=st.sp;     tx
 
 // Rótulos dos pinos (os que não aparecem aqui mostram só "GPIO n")
 const PIN_LABEL = {0:"GPIO 0 (perto da antena na Super Mini)", 1:"GPIO 1 (perto da antena na Super Mini)", 2:"GPIO 2 (pino de inicialização: com cuidado)",
-  8:"GPIO 8 (LED da placa / inicialização: com cuidado)", 20:"GPIO 20 (UART: só com USB CDC ativo)", 21:"GPIO 21 (UART: só com USB CDC ativo)"};
+  8:"GPIO 8 (pino de inicialização: com cuidado)", 20:"GPIO 20 (UART: só com USB CDC ativo)", 21:"GPIO 21 (UART: só com USB CDC ativo)"};
 $("pinSel").onchange = () => { pinDirty = true; };
 $("bPin").onclick = () => {
   const msg = t => { $("pinMsg").textContent = t; };
@@ -2972,7 +2988,7 @@ String stateJson() {
   if (ledsReducedFrom > 0) j += "\"nred\":" + String(ledsReducedFrom) + ",";
   j += "\"pin\":" + String(ledPin) + ",\"pins\":[";
   { bool firstPin = true; for (int p = 0; p <= 21; p++) if (ledPinAllowed(p)) { if (!firstPin) j += ","; j += String(p); firstPin = false; } }
-  j += "],";
+  j += "],\"pled\":" + String((int)ONBOARD_LED_PIN) + ",";
 #if DEBUG_TELEMETRY
   j += "\"sp\":"   + String(st.sp) + ",";
   j += "\"up\":"   + String((unsigned long)(millis() / 1000UL)) + ",";   // segundos desde que a placa ligou

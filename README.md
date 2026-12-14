@@ -214,7 +214,7 @@ Tudo abaixo é feito sem regravar a placa, e os valores ficam salvos na memória
 | Rede Wi-Fi | Procurar redes, conectar, esquecer a rede salva e ajustar a potência do Wi-Fi da placa |
 | Conta | Alterar usuário e senha e sair da sessão |
 
-A lista de pinos oferecida pela página **não inclui** o GPIO 9 (botão BOOT), os GPIO 11 a 19 (memória flash e USB) nem o pino do botão físico. Com `DEBUG_TELEMETRY` ligado e sem USB CDC ativo, os GPIO 20 e 21 também ficam de fora, porque o Serial os usa.
+A lista de pinos oferecida pela página **não inclui** o GPIO 9 (botão BOOT), os GPIO 11 a 19 (memória flash e USB) nem o pino do botão físico. Com `DEBUG_TELEMETRY` ligado e sem USB CDC ativo, os GPIO 20 e 21 também ficam de fora, porque o Serial os usa. O pino do LED comum da placa (`ONBOARD_LED_PIN`) aparece na lista com uma marcação, porque escolhê-lo faz o LED acender junto com os dados da fita.
 
 ## O que você pode mudar editando o código
 
@@ -226,6 +226,7 @@ As opções ficam na seção `CONFIGURAÇÕES`, no topo de `led_web_control.ino`
 |-------|--------|-----------|
 | `BOARD_PROFILE_SUPERMINI` | `0` | `1` ativa o perfil da ESP32-C3 Super Mini: pino de dados padrão GPIO4 e potência inicial do Wi-Fi de 13 dBm |
 | `LED_PIN` | `1` | Pino de dados **padrão** da primeira vez (depois você escolhe pela página). Aceita 0 a 8, 10, 20 e 21 |
+| `ONBOARD_LED_PIN` | `3` | GPIO do LED comum da placa (3 na LILYGO T8-C3, onde há um LED verde; 8 com o perfil Super Mini; `-1` desliga a marcação). A página marca esse pino na lista: se você ligar o fio de dados nele, o LED da placa acende junto com os dados da fita |
 | `WIFI_TX_POWER` | não definido | Potência inicial do Wi-Fi (por exemplo `WIFI_POWER_13dBm`). Também ajustável pela página |
 | `CPU_MHZ` | `160` | Frequência da CPU: 160, 120 ou 80. Menos MHz esquenta menos |
 | `WIFI_LOW_LATENCY` | `1` | `1` mantém o Wi-Fi sempre ativo (comandos mais rápidos). `0` economiza energia, mas os comandos podem demorar de 100 a 500 ms |
@@ -339,6 +340,7 @@ Este projeto foi pensado para uso **doméstico, em rede confiável**.
 | Muitas redes Wi-Fi por perto | Mantenha `AP_CHANNEL` em `0` (automático) e `AP_FORCE_HT20` em `1`, ou teste um canal fixo (1, 6 ou 11) |
 | Áudio do PC não aparece no Chrome | Abra `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, adicione o endereço da página (por exemplo `http://192.168.4.1`), ative a opção e reinicie o Chrome |
 | Erro de compilação com `WIFI_BW_HT20` | O código já trata as versões 3.x e 4.x. Se a sua versão ainda reclamar, defina `LED_WIFI_BW_20MHZ` com o nome que o compilador sugerir |
+| O LED verde da LILYGO T8-C3 fica aceso | Ele fica no GPIO3. Se o pino de dados escolhido no cartão **Fita de LEDs** for o 3, o LED acende junto com os dados da fita: escolha outro pino. Fora isso, ele não deve ficar aceso com este firmware, porque os pinos que a página oferece e que não estão em uso ficam flutuantes, sem pull-up |
 | A placa não inicia ao ligar | Verifique se o botão BOOT está solto e se a fita não está ligada em um pino de inicialização (GPIO 2, 8 ou 9) |
 
 ## Para desenvolvedores
