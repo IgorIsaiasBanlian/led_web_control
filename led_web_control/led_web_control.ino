@@ -222,6 +222,18 @@
 #define RATE_MIN         6.0f
 #define RATE_MAX         150.0f
 
+// Sentido em que o Arco-íris (efeito 1) flui:
+//   0 = as cores andam em direção ao INÍCIO da fita (o lado da placa, onde entra o fio de dados)
+//   1 = as cores andam em direção ao FIM da fita
+// Só o movimento é invertido: a ordem das cores ao longo da fita continua a mesma.
+// Se o seu Arco-íris estiver fluindo para o lado oposto ao que você quer, troque este número (0 <-> 1).
+#ifndef RAINBOW_REVERSE
+#define RAINBOW_REVERSE  0
+#endif
+#if (RAINBOW_REVERSE != 0) && (RAINBOW_REVERSE != 1)
+  #error "RAINBOW_REVERSE deve ser 0 ou 1."
+#endif
+
 // Taxa de atualização dos efeitos animados (ms por quadro).
 // Em fitas longas o intervalo aumenta sozinho: o envio leva ~30 µs por LED (veja gFrameUs).
 #define FRAME_MS         10
@@ -2824,8 +2836,11 @@ void renderEffect(int whole, int wholeS) {     // whole = passos de tempo; whole
       for (int i = 0; i < numLeds; i++) put(i, st.r, st.g, st.b);
       break;
     }
-    case 1: {  // Arco-íris (as cores se distribuem por todo o comprimento)
+    case 1: {  // Arco-íris (as cores se distribuem por todo o comprimento; o sentido do fluxo vem de RAINBOW_REVERSE)
       uint16_t base = (uint16_t)((uint32_t)(phase * 512.0f));
+#if RAINBOW_REVERSE
+      base = (uint16_t)(-(int32_t)base);               // tempo com o sinal trocado: as cores andam para o FIM da fita
+#endif
       for (int i = 0; i < numLeds; i++) {
         uint16_t hue = base + (uint16_t)(i * (65536UL / numLeds));
         uint32_t c = strip->ColorHSV(hue, 255, 255);

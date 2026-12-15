@@ -65,7 +65,7 @@ Efeitos animados (a cor escolhida vale onde indicado):
 | # | Efeito | Descrição | Usa a cor escolhida |
 |---|--------|-----------|---------------------|
 | 0 | Cor sólida | A fita inteira na cor escolhida | Sim |
-| 1 | Arco-íris | Cores distribuídas pelo comprimento, deslizando | Não |
+| 1 | Arco-íris | Cores distribuídas pelo comprimento, deslizando (o sentido do movimento é escolhido por `RAINBOW_REVERSE`) | Não |
 | 2 | Respirar | O brilho sobe e desce suavemente | Sim |
 | 3 | Perseguir | Um cometa com cauda percorre a fita | Sim |
 | 4 | Cintilar | Pontos acendem ao acaso e se apagam aos poucos | Sim |
@@ -246,6 +246,7 @@ As opções ficam na seção `CONFIGURAÇÕES`, no topo de `led_web_control.ino`
 | `DITHER_BELOW` | `8224` | Abaixo deste brilho (cerca de 12% do máximo real) as cores fixas usam dithering |
 | `RATE_MIN` | `6.0` | Velocidade com o slider em 1 (passos por segundo) |
 | `RATE_MAX` | `150.0` | Velocidade com o slider em 100 (passos por segundo) |
+| `RAINBOW_REVERSE` | `0` | Sentido do Arco-íris: `0` = as cores andam em direção ao início da fita (o lado da placa, onde entra o fio de dados); `1` = em direção ao fim. Só o movimento é invertido: a ordem das cores ao longo da fita não muda. Aceita só 0 ou 1 |
 | `FRAME_MS` | `10` | Intervalo entre quadros das animações, em milissegundos |
 | `FIRE_COOLING` | `90` | Quanto o fogo esfria (maior deixa a chama mais baixa) |
 | `FIRE_SPARKING` | `200` | Chance de nascer uma faísca nova no fogo (0 a 255) |
@@ -341,6 +342,7 @@ Este projeto foi pensado para uso **doméstico, em rede confiável**.
 | Áudio do PC não aparece no Chrome | Abra `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, adicione o endereço da página (por exemplo `http://192.168.4.1`), ative a opção e reinicie o Chrome |
 | Erro de compilação com `WIFI_BW_HT20` | O código já trata as versões 3.x e 4.x. Se a sua versão ainda reclamar, defina `LED_WIFI_BW_20MHZ` com o nome que o compilador sugerir |
 | O LED verde da LILYGO T8-C3 fica aceso | Ele fica no GPIO3. Se o pino de dados escolhido no cartão **Fita de LEDs** for o 3, o LED acende junto com os dados da fita: escolha outro pino. Fora isso, ele não deve ficar aceso com este firmware, porque os pinos que a página oferece e que não estão em uso ficam flutuantes, sem pull-up |
+| O Arco-íris flui para o lado oposto ao que eu quero | Em `RAINBOW_REVERSE`, troque `0` por `1` (ou `1` por `0`) e grave de novo. Isso só inverte o movimento das cores; se as cores estiverem trocadas (por exemplo, o vermelho aparece verde), o problema é `LED_TYPE` |
 | A placa não inicia ao ligar | Verifique se o botão BOOT está solto e se a fita não está ligada em um pino de inicialização (GPIO 2, 8 ou 9) |
 
 ## Para desenvolvedores
