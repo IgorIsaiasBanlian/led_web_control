@@ -222,16 +222,27 @@
 #define RATE_MIN         6.0f
 #define RATE_MAX         150.0f
 
-// Sentido em que o Arco-íris (efeito 1) flui:
-//   0 = as cores andam em direção ao INÍCIO da fita (o lado da placa, onde entra o fio de dados)
-//   1 = as cores andam em direção ao FIM da fita
-// Só o movimento é invertido: a ordem das cores ao longo da fita continua a mesma.
-// Se o seu Arco-íris estiver fluindo para o lado oposto ao que você quer, troque este número (0 <-> 1).
+// Arco-íris (efeito 1): DUAS opções independentes, cada uma 0 ou 1. Dá para combinar as quatro formas.
+//
+// RAINBOW_REVERSE: sentido do MOVIMENTO das cores
+//   0 = andam em direção ao INÍCIO da fita (o lado da placa, onde entra o fio de dados)
+//   1 = andam em direção ao FIM da fita
+// RAINBOW_REVERSE_COLORS: ORDEM das cores ao longo da fita, olhando do início para o fim
+//   0 = vermelho, amarelo, verde, ciano, azul, magenta
+//   1 = vermelho, magenta, azul, ciano, verde, amarelo
+// Uma opção não altera a outra: a ordem das cores não muda o sentido do movimento, e vice-versa.
+// Se o seu Arco-íris estiver fluindo para o lado oposto ao que você quer, troque RAINBOW_REVERSE (0 <-> 1).
 #ifndef RAINBOW_REVERSE
-#define RAINBOW_REVERSE  0
+#define RAINBOW_REVERSE         0
+#endif
+#ifndef RAINBOW_REVERSE_COLORS
+#define RAINBOW_REVERSE_COLORS  0
 #endif
 #if (RAINBOW_REVERSE != 0) && (RAINBOW_REVERSE != 1)
   #error "RAINBOW_REVERSE deve ser 0 ou 1."
+#endif
+#if (RAINBOW_REVERSE_COLORS != 0) && (RAINBOW_REVERSE_COLORS != 1)
+  #error "RAINBOW_REVERSE_COLORS deve ser 0 ou 1."
 #endif
 
 // Taxa de atualização dos efeitos animados (ms por quadro).
@@ -2836,13 +2847,16 @@ void renderEffect(int whole, int wholeS) {     // whole = passos de tempo; whole
       for (int i = 0; i < numLeds; i++) put(i, st.r, st.g, st.b);
       break;
     }
-    case 1: {  // Arco-íris (as cores se distribuem por todo o comprimento; o sentido do fluxo vem de RAINBOW_REVERSE)
+    case 1: {  // Arco-íris (as cores se distribuem por todo o comprimento; RAINBOW_REVERSE escolhe o movimento e RAINBOW_REVERSE_COLORS a ordem das cores)
       uint16_t base = (uint16_t)((uint32_t)(phase * 512.0f));
 #if RAINBOW_REVERSE
       base = (uint16_t)(-(int32_t)base);               // tempo com o sinal trocado: as cores andam para o FIM da fita
 #endif
       for (int i = 0; i < numLeds; i++) {
         uint16_t hue = base + (uint16_t)(i * (65536UL / numLeds));
+#if RAINBOW_REVERSE_COLORS
+        hue = (uint16_t)(-(int32_t)hue);               // ordem das cores invertida; o sentido do movimento continua o de RAINBOW_REVERSE
+#endif
         uint32_t c = strip->ColorHSV(hue, 255, 255);
         put(i, (c >> 16) & 255, (c >> 8) & 255, c & 255);
       }
