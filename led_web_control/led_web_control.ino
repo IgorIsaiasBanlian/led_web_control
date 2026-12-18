@@ -223,20 +223,21 @@
 #define RATE_MAX         150.0f
 
 // Arco-íris (efeito 1): DUAS opções independentes, cada uma 0 ou 1. Dá para combinar as quatro formas.
+// O PADRÃO É 1 NAS DUAS (opções ativadas).
 //
 // RAINBOW_REVERSE: sentido do MOVIMENTO das cores
 //   0 = andam em direção ao INÍCIO da fita (o lado da placa, onde entra o fio de dados)
-//   1 = andam em direção ao FIM da fita
+//   1 = andam em direção ao FIM da fita (padrão)
 // RAINBOW_REVERSE_COLORS: ORDEM das cores ao longo da fita, olhando do início para o fim
 //   0 = vermelho, amarelo, verde, ciano, azul, magenta
-//   1 = vermelho, magenta, azul, ciano, verde, amarelo
+//   1 = vermelho, magenta, azul, ciano, verde, amarelo (padrão)
 // Uma opção não altera a outra: a ordem das cores não muda o sentido do movimento, e vice-versa.
-// Se o seu Arco-íris estiver fluindo para o lado oposto ao que você quer, troque RAINBOW_REVERSE (0 <-> 1).
+// Se o seu Arco-íris estiver fluindo para o lado oposto ao que você quer, troque RAINBOW_REVERSE (1 <-> 0).
 #ifndef RAINBOW_REVERSE
-#define RAINBOW_REVERSE         0
+#define RAINBOW_REVERSE         1
 #endif
 #ifndef RAINBOW_REVERSE_COLORS
-#define RAINBOW_REVERSE_COLORS  0
+#define RAINBOW_REVERSE_COLORS  1
 #endif
 #if (RAINBOW_REVERSE != 0) && (RAINBOW_REVERSE != 1)
   #error "RAINBOW_REVERSE deve ser 0 ou 1."
