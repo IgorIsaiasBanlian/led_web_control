@@ -246,8 +246,8 @@ As opções ficam na seção `CONFIGURAÇÕES`, no topo de `led_web_control.ino`
 | `DITHER_BELOW` | `8224` | Abaixo deste brilho (cerca de 12% do máximo real) as cores fixas usam dithering |
 | `RATE_MIN` | `6.0` | Velocidade com o slider em 1 (passos por segundo) |
 | `RATE_MAX` | `150.0` | Velocidade com o slider em 100 (passos por segundo) |
-| `RAINBOW_REVERSE` | `0` | Sentido do **movimento** do Arco-íris: `0` = as cores andam em direção ao início da fita (o lado da placa, onde entra o fio de dados); `1` = em direção ao fim. Não altera a ordem das cores. Aceita só 0 ou 1 |
-| `RAINBOW_REVERSE_COLORS` | `0` | **Ordem** das cores do Arco-íris ao longo da fita, do início para o fim: `0` = vermelho, amarelo, verde, ciano, azul, magenta; `1` = vermelho, magenta, azul, ciano, verde, amarelo. Não altera o sentido do movimento. Aceita só 0 ou 1 |
+| `RAINBOW_REVERSE` | `1` | Sentido do **movimento** do Arco-íris: `0` = as cores andam em direção ao início da fita (o lado da placa, onde entra o fio de dados); `1` = em direção ao fim (padrão). Não altera a ordem das cores. Aceita só 0 ou 1 |
+| `RAINBOW_REVERSE_COLORS` | `1` | **Ordem** das cores do Arco-íris ao longo da fita, do início para o fim: `0` = vermelho, amarelo, verde, ciano, azul, magenta; `1` = vermelho, magenta, azul, ciano, verde, amarelo (padrão). Não altera o sentido do movimento. Aceita só 0 ou 1 |
 | `FRAME_MS` | `10` | Intervalo entre quadros das animações, em milissegundos |
 | `FIRE_COOLING` | `90` | Quanto o fogo esfria (maior deixa a chama mais baixa) |
 | `FIRE_SPARKING` | `200` | Chance de nascer uma faísca nova no fogo (0 a 255) |
@@ -256,10 +256,10 @@ As duas opções do Arco-íris são independentes, então dá para combinar as q
 
 | Combinação | Movimento das cores | Ordem das cores, do início para o fim da fita |
 |------------|---------------------|-----------------------------------------------|
-| 0 e 0 (padrão) | Para o início da fita | Vermelho, amarelo, verde, ciano, azul, magenta |
+| 0 e 0 | Para o início da fita | Vermelho, amarelo, verde, ciano, azul, magenta |
 | 1 e 0 | Para o fim da fita | Vermelho, amarelo, verde, ciano, azul, magenta |
 | 0 e 1 | Para o início da fita | Vermelho, magenta, azul, ciano, verde, amarelo |
-| 1 e 1 | Para o fim da fita | Vermelho, magenta, azul, ciano, verde, amarelo |
+| 1 e 1 (padrão) | Para o fim da fita | Vermelho, magenta, azul, ciano, verde, amarelo |
 
 A primeira coluna mostra o valor de `RAINBOW_REVERSE` e depois o de `RAINBOW_REVERSE_COLORS`.
 
@@ -354,8 +354,8 @@ Este projeto foi pensado para uso **doméstico, em rede confiável**.
 | Áudio do PC não aparece no Chrome | Abra `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, adicione o endereço da página (por exemplo `http://192.168.4.1`), ative a opção e reinicie o Chrome |
 | Erro de compilação com `WIFI_BW_HT20` | O código já trata as versões 3.x e 4.x. Se a sua versão ainda reclamar, defina `LED_WIFI_BW_20MHZ` com o nome que o compilador sugerir |
 | O LED verde da LILYGO T8-C3 fica aceso | Ele fica no GPIO3. Se o pino de dados escolhido no cartão **Fita de LEDs** for o 3, o LED acende junto com os dados da fita: escolha outro pino. Fora isso, ele não deve ficar aceso com este firmware, porque os pinos que a página oferece e que não estão em uso ficam flutuantes, sem pull-up |
-| O Arco-íris flui para o lado oposto ao que eu quero | Em `RAINBOW_REVERSE`, troque `0` por `1` (ou `1` por `0`) e grave de novo. Isso só inverte o movimento das cores, sem mudar a ordem delas; se as cores estiverem trocadas (por exemplo, o vermelho aparece verde), o problema é `LED_TYPE` |
-| A ordem das cores do Arco-íris está oposta à que eu quero (depois do vermelho vem o magenta, e eu queria o amarelo) | Troque `RAINBOW_REVERSE_COLORS` (`0` por `1`, ou o contrário) e grave de novo. Isso não muda o sentido do movimento, que é escolhido por `RAINBOW_REVERSE` |
+| O Arco-íris flui para o lado oposto ao que eu quero | Em `RAINBOW_REVERSE`, troque o valor (o padrão é `1`; use `0` para o sentido oposto) e grave de novo. Isso só inverte o movimento das cores, sem mudar a ordem delas; se as cores estiverem trocadas (por exemplo, o vermelho aparece verde), o problema é `LED_TYPE` |
+| A ordem das cores do Arco-íris está oposta à que eu quero (depois do vermelho vem o magenta, e eu queria o amarelo) | Troque `RAINBOW_REVERSE_COLORS` (o padrão é `1`; use `0` para a ordem oposta) e grave de novo. Isso não muda o sentido do movimento, que é escolhido por `RAINBOW_REVERSE` |
 | A placa não inicia ao ligar | Verifique se o botão BOOT está solto e se a fita não está ligada em um pino de inicialização (GPIO 2, 8 ou 9) |
 
 ## Para desenvolvedores
