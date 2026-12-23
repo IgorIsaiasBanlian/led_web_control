@@ -364,7 +364,7 @@ O arquivo é um único sketch. Os módulos internos (login, potência do Wi-Fi, 
 
 ### Rotas HTTP
 
-Todas, exceto a página e o login, exigem o cabeçalho `X-Auth` com o token da sessão.
+São públicos só a página (`/`), o desafio de login (`/api/challenge`), o login (`/api/login`) e o logout (`/api/logout`, que apenas encerra a sessão do token enviado, se houver). Todas as outras rotas exigem o cabeçalho `X-Auth` com o token da sessão.
 
 | Rota | Método | Função |
 |------|--------|--------|
