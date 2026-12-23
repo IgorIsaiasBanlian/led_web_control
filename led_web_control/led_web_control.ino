@@ -155,7 +155,8 @@
 // BUTTON_PIN: número do GPIO onde o botão está ligado. TROQUE SÓ ESTA LINHA para usar outro pino.
 //   9  = botão BOOT que já vem na placa (padrão: não precisa de nenhum componente extra).
 //   Botão externo: ligue um lado do botão ao GPIO escolhido e o outro lado ao GND (sem resistor: usa-se
-//   o resistor interno). Pinos recomendados: 3, 4, 5, 6, 7, 10 (e 0 ou 1 se não forem a fita ou a antena).
+//   o resistor interno). Pinos recomendados: 4, 5, 6, 7, 10 (e 0 ou 1 se não forem a fita ou a antena). O GPIO3 também
+//   serve, menos na LILYGO T8-C3: lá ele tem o LED verde da placa, que o resistor interno do botão deixaria aceso fraco.
 //   Evite: 2 e 8 (pinos de inicialização), 12 a 17 (memória flash do chip) e 18/19 (porta USB).
 //   Os pinos 20 e 21 funcionam, desde que "USB CDC On Boot" esteja ativado na Arduino IDE.
 // BUTTON_ACTIVE_LOW: 1 = o botão liga o pino ao GND ao ser apertado (o normal); 0 = liga ao 3,3 V.
@@ -281,8 +282,8 @@ const char* AP_PASS = "12345678";          // mínimo de 8 caracteres
 #ifndef AP_CHANNEL
 #define AP_CHANNEL 0
 #endif
-// 1 = canal de 20 MHz (recomendado pela Espressif quando há muitos Wi-Fi por perto). O padrão do chip é 40 MHz,
-//     que ocupa o dobro do espaço no ar e piora com a vizinhança.
+// 1 = canal de 20 MHz (recomendado pela Espressif quando há muitos Wi-Fi por perto). O padrão costuma ser 40 MHz
+//     (segundo a documentação da Espressif; não verificado para o ESP32-C3), que ocupa o dobro do espaço no ar e piora com a vizinhança.
 #ifndef AP_FORCE_HT20
 #define AP_FORCE_HT20 1
 #endif
@@ -327,7 +328,9 @@ int ledPin  = LED_PIN;                         // pino de dados ATUAL da fita (e
 bool     pinRestart   = false;                 // true = o pino foi trocado: a placa reinicia em instantes
 uint32_t pinRestartAt = 0;
 
-// Pinos que a página pode oferecer. Fora da lista: 9 (botão BOOT), 11-17 (memória flash), 18-19 (USB) e o pino do botão físico.
+// Pinos que a página pode oferecer. Fora da lista: 9 (botão BOOT), 11 a 19 (o 11 não existe na placa, 12-17 = memória flash,
+// 18-19 = USB), o pino do botão físico e, com DEBUG_TELEMETRY sem USB CDC, os pinos 20 e 21 (o Serial os usa).
+// O pino do LED da placa (ONBOARD_LED_PIN) aparece na lista, mas a página o marca.
 static bool ledPinAllowed(int p) {
   if (p == LED_PIN) return true;                 // o padrão escolhido no código sempre vale
   if (p < 0 || p > 21) return false;
@@ -562,7 +565,7 @@ using namespace lc;
 
 // ---------------------------- Autenticação (login por desafio-resposta) ----------------------------
 // Fluxo: a página pede um "nonce" (número aleatório de uso único) e a placa devolve também o "salt".
-// A página calcula K = derivarChave(salt, usuário, senha) e responde HMAC-SHA256(K, nonce).
+// A página calcula K = deriveKey(salt, usuário, senha) e responde HMAC-SHA256(K, nonce).
 // A SENHA NUNCA TRAFEGA e a resposta não pode ser reaproveitada (o nonce vale uma vez só, 30 s).
 // Se a resposta estiver certa, a placa cria um token de sessão aleatório (128 bits).
 #define MAX_SESSIONS   6
@@ -1145,11 +1148,12 @@ static String wifiStatusJson() {
 // ---------------------------- Gerenciador do Wi-Fi próprio (AP) e da conexão com o roteador ----------------------------
 // O PROBLEMA: o ESP32 tem UM rádio só. Toda vez que a parte "estação" procura ou tenta conectar a um roteador,
 // o rádio sai do canal do Wi-Fi próprio da placa e o celular conectado a ela perde o sinal (a página some).
-// Num local onde a rede do roteador não existe, o ESP32 ficava tentando para sempre. As regras agora são:
+// Sem esses cuidados, num local onde a rede do roteador não existe o ESP32 ficaria tentando para sempre (e derrubando o
+// celular). As regras são:
 //   1) A reconexão automática do ESP32 fica DESLIGADA: só este código decide quando tentar.
 //   2) Com algum aparelho conectado ao Wi-Fi próprio, a placa NÃO procura nem conecta a roteador nenhum.
-//   3) Sem ninguém conectado, só tenta conectar se a rede estiver realmente visível (varredura antes),
-//      e espera cada vez mais entre as tentativas (30 s, 60 s, 2 min, 4 min, 5 min).
+//   3) Sem ninguém conectado, só tenta conectar se a rede estiver visível (varredura antes) ou se houver redes OCULTAS
+//      por perto (a rede-alvo pode ser oculta), e espera cada vez mais entre as tentativas (30 s, 60 s, 2 min, 4 min, 5 min).
 //   4) O canal do Wi-Fi próprio é escolhido no boot (ver AP_CHANNEL) e reavaliado quando ninguém está conectado.
 #define LINK_MAX_SCAN 64
 enum { LK_IDLE = 0, LK_SCANNING = 1, LK_CONNECTING = 2 };
@@ -2332,7 +2336,7 @@ else { showLogin(""); }
 </html>
 )rawliteral";
 
-// ---------------------------- Efeitos ----------------------------
+// ---------------------------- Velocidade dos efeitos e suavização do áudio ----------------------------
 
 // Passos por segundo, com escala exponencial: cada ponto do slider muda a
 // velocidade pela mesma proporção, o que o olho percebe como linear.
@@ -3157,8 +3161,8 @@ void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
 }
 
 // ---------------------------- Servidor HTTP (página + API de login) ----------------------------
-// A página (HTML) é pública: ela precisa carregar para mostrar a tela de login.
-// Todo o resto exige o cabeçalho "X-Auth: <token da sessão>".
+// A página (HTML) é pública: ela precisa carregar para mostrar a tela de login. Também são públicos o desafio de login,
+// o login e o logout (que só encerra a sessão do token enviado, se houver). Todo o resto exige o cabeçalho "X-Auth: <token da sessão>".
 static void sendJson(int code, const String& body) {
   server.sendHeader("Cache-Control", "no-store");
   server.send(code, "application/json", body);
@@ -3337,10 +3341,10 @@ void setup() {
 
   WiFi.setHostname("ledstrip");   // nome da placa enviado ao roteador via DHCP
   WiFi.persistent(false);         // não regrava a flash a cada conexão
-  WiFi.setAutoReconnect(false);   // quem decide quando tentar o roteador é o linkTick(): a reconexão automática derrubava o Wi-Fi próprio
+  WiFi.setAutoReconnect(false);   // quem decide quando tentar o roteador é o linkTick(): a reconexão automática derrubaria o Wi-Fi próprio
   wifiLoadSaved();
   wpLoad(esp_reset_reason() == ESP_RST_BROWNOUT);   // se o último reinício foi queda de tensão, já começa com menos potência
-  wifiBootSequence();             // escolhe o canal, sobe o Wi-Fi próprio e (se a rede estiver visível) conecta ao roteador
+  wifiBootSequence();             // escolhe o canal, sobe o Wi-Fi próprio e (se a rede estiver visível, ou houver redes ocultas por perto) conecta ao roteador
   DBG_PRINT("Access Point: ");
   DBG_PRINT(AP_SSID);
   DBG_PRINT("  IP: ");
