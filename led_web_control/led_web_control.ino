@@ -1953,6 +1953,20 @@ function stopAudio(){
   $("astat").textContent = "Parado";
 }
 
+// Evita que a tela do celular apague durante a captura (o Chrome perderia o microfone). O navegador solta a trava sozinho quando
+// a página sai da tela, por isso ela é pedida de novo quando a página volta.
+async function keepAwake(){
+  const mine = audioTry;
+  const held = () => wlock && !wlock.released;
+  if(!navigator.wakeLock || !an || held()) return;
+  try{
+    const l = await navigator.wakeLock.request("screen");
+    if(mine !== audioTry || held()){ l.release().catch(()=>{}); return; }    // a captura parou, ou já há uma trava, nesse meio-tempo
+    wlock = l;
+  }catch(e){}
+}
+document.addEventListener("visibilitychange", () => { if(!document.hidden) keepAwake(); });
+
 async function startAudio(kind){
   if(!navigator.mediaDevices){
     amsg("O Chrome só libera áudio em páginas seguras (HTTPS). Para liberar esta página: abra chrome://flags/#unsafely-treat-insecure-origin-as-secure, adicione " +
@@ -1968,20 +1982,22 @@ async function startAudio(kind){
     if(kind === "screen"){
       if(!navigator.mediaDevices.getDisplayMedia){ amsg("Este navegador não permite capturar o áudio do aparelho. Use o botão Microfone."); return; }
       s = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:1}, audio:raw});
-      if(s.getAudioTracks().length === 0){
-        s.getTracks().forEach(t => t.stop());
-        amsg("Nenhum áudio foi compartilhado. Na janela do Chrome, escolha uma guia (ou a tela inteira) e marque a opção de compartilhar o áudio.");
-        return;
-      }
     }else{
       s = await navigator.mediaDevices.getUserMedia({audio:raw});
     }
-    if(mine !== audioTry){ s.getTracks().forEach(t => t.stop()); return; }   // você tocou em outro botão nesse meio-tempo
+    // Depois de cada "await": se "mine" mudou, você tocou em outro botão nesse meio-tempo e esta captura não vale mais
+    if(mine !== audioTry){ s.getTracks().forEach(t => t.stop()); return; }
+    if(s.getAudioTracks().length === 0){
+      s.getTracks().forEach(t => t.stop());
+      amsg("Nenhum áudio foi compartilhado. Na janela do Chrome, escolha uma guia (ou a tela inteira) e marque a opção de compartilhar o áudio.");
+      return;
+    }
     astream = s;
     s.getAudioTracks()[0].onended = stopAudio;
 
     actx = new (window.AudioContext || window.webkitAudioContext)();
     await actx.resume();
+    if(mine !== audioTry) return;          // o stopAudio() que mudou "audioTry" já encerrou esta captura e este contexto
     const src = actx.createMediaStreamSource(new MediaStream(s.getAudioTracks()));
     an = actx.createAnalyser();
     an.fftSize = 1024;
@@ -2001,8 +2017,7 @@ async function startAudio(kind){
 
     abase = kind === "screen" ? "Capturando áudio" : "Microfone ativo";
     $("astat").textContent = abase;
-    // Evita que a tela do celular apague (o Chrome perderia o microfone)
-    try{ if(navigator.wakeLock) wlock = await navigator.wakeLock.request("screen"); }catch(e){}
+    keepAwake();
     if(st.mode < FIRST_AUDIO){ st.mode = FIRST_AUDIO; st.on = 1; render(); tx({mode:FIRST_AUDIO, on:1}); }
   }catch(e){
     if(mine !== audioTry) return;

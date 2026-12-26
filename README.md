@@ -114,6 +114,7 @@ Efeitos que reagem à música (precisam do áudio capturado pela página):
 - **Áudio do PC**: captura o som que o computador está tocando.
 - **Microfone**: captura o som do ambiente (é a única opção no Android, que não permite capturar o áudio interno do aparelho).
 - Controle de sensibilidade (que também ajusta a detecção de batidas) e ajuste automático de ganho.
+- Durante a captura, a página pede ao aparelho para manter a tela acesa, porque o celular perde o microfone quando ela apaga.
 - Como a página é servida por HTTP, o Chrome só libera a captura de áudio depois de uma configuração única (veja [Navegadores e áudio](#navegadores-e-áudio)).
 
 ### Rede Wi-Fi
@@ -529,6 +530,8 @@ O arquivo `LICENSE` contém o texto completo da GNU GPL v3.
 - Uma mudança vinda do botão físico ou de outro aparelho se perdia se chegasse enquanto você mexia num controle.
 - A potência escolhida na lista voltava sozinha ao valor anterior.
 - Uma falha rápida de rede apagava o login salvo.
+- Tocar em **Microfone** ou **Parar** em sequência rápida podia deixar o microfone ou a tela presos ligados, ou trocar o efeito depois de parar.
+- Ao sair da página e voltar durante a captura, a tela do celular podia apagar e interromper o som.
 - Na troca de senha, a chave nova passava sem cifra pela rede.
 
 ### Anteriores
