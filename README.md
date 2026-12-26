@@ -31,7 +31,7 @@ Criado por **Igor Isaias Banlian**, com a ajuda do **Claude Sonnet 5.5**. Licen�
 
 ## Visão geral
 
-O ESP32-C3 cria a sua própria rede Wi-Fi e também pode se conectar à rede da sua casa. Você abre uma página no celular ou no computador e controla a fita em tempo real: cor, brilho, velocidade, 18 efeitos (11 animados e 7 que reagem à música), quantidade de LEDs e até o pino de dados da fita.
+O ESP32-C3 cria a sua própria rede Wi-Fi e também pode se conectar à rede da sua casa. Você abre uma página no celular ou no computador e controla a fita em tempo real: cor, brilho, velocidade, 19 efeitos (12 animados e 7 que reagem à música), quantidade de LEDs e até o pino de dados da fita.
 
 Tudo é configurável sem regravar a placa: a rede Wi-Fi, o login, a quantidade de LEDs, o pino de dados e a potência do rádio. As opções que exigem edição do código (como o perfil da placa, o botão físico e os limites de brilho) ficam concentradas em uma seção no topo do arquivo.
 
@@ -75,18 +75,22 @@ Efeitos animados (a cor escolhida vale onde indicado):
 | 8 | Scanner | Um ponto vai e volta, deixando rastro | Sim |
 | 9 | Fogos de artifício | Um foguete sobe e explode em faíscas coloridas | Não |
 | 10 | Nascer do sol | Do vermelho escuro ao branco quente; o slider de velocidade define a duração, de 60 minutos a 1 minuto | Não |
+| 11 | Giroflex da polícia | Imita um giroflex em régua: a metade do começo da fita dá 3 piscadas vermelhas, depois a metade do fim dá 3 piscadas azuis, e assim por diante. O slider de velocidade muda o ritmo | Não (é sempre vermelho e azul) |
+
+> [!CAUTION]
+> O Giroflex pisca rápido: cerca de 3 a 4 vezes por segundo no meio do slider de velocidade e até 18 vezes por segundo no máximo. Luzes piscando podem provocar crises em pessoas com epilepsia fotossensível. Avise quem estiver por perto e, na dúvida, use velocidade e brilho baixos.
 
 Efeitos que reagem à música (precisam do áudio capturado pela página):
 
 | # | Efeito | Descrição | Usa a cor escolhida |
 |---|--------|-----------|---------------------|
-| 11 | VU (barra) | Barra do verde ao vermelho com marcador de pico | Não |
-| 12 | Espectro | 16 faixas de frequência espelhadas: graves no centro, agudos nas pontas | Não |
-| 13 | Pulso (graves) | O brilho acompanha os graves | Sim |
-| 14 | VU do centro | Barra que cresce do centro para as pontas, com marcador de pico | Não |
-| 15 | VU por frequência | Como o VU do centro, mas a cor segue a frequência dominante | Não |
-| 16 | Ondas na batida | A cada batida detectada nasce uma onda no centro | Não |
-| 17 | Cor pelo som | A fita toda muda de cor: graves em vermelho, médios em verde, agudos em azul | Não |
+| 12 | VU (barra) | Barra do verde ao vermelho com marcador de pico | Não |
+| 13 | Espectro | 16 faixas de frequência espelhadas: graves no centro, agudos nas pontas | Não |
+| 14 | Pulso (graves) | O brilho acompanha os graves | Sim |
+| 15 | VU do centro | Barra que cresce do centro para as pontas, com marcador de pico | Não |
+| 16 | VU por frequência | Como o VU do centro, mas a cor segue a frequência dominante | Não |
+| 17 | Ondas na batida | A cada batida detectada nasce uma onda no centro | Não |
+| 18 | Cor pelo som | A fita toda muda de cor: graves em vermelho, médios em verde, agudos em azul | Não |
 
 ### Música
 
@@ -98,7 +102,7 @@ Efeitos que reagem à música (precisam do áudio capturado pela página):
 ### Rede Wi-Fi
 
 - A placa mantém **sempre** a sua própria rede (modo Access Point) e, ao mesmo tempo, pode se conectar ao seu roteador.
-- Pela página você procura redes, escolhe uma (ou digita o nome, inclusive de redes ocultas), informa a senha e conecta. A conexão é testada antes de ser salva, e a placa volta à configuração anterior se falhar.
+- Pela página você procura redes, escolhe uma (ou digita o nome, inclusive de redes ocultas), informa a senha e conecta. A conexão é testada antes de ser salva. Se falhar, a página diz o motivo provável (senha incorreta, rede não encontrada ou tempo esgotado) e a placa volta à configuração anterior.
 - A senha do Wi-Fi é enviada à placa cifrada, e o endereço IP recebido do roteador aparece no topo da página.
 - No boot, a placa escolhe o canal menos disputado para a rede própria (ou usa o canal do seu roteador), com largura de canal de 20 MHz.
 - A placa só tenta se conectar ao roteador quando **nenhum aparelho** está usando a rede própria. Assim ela não derruba quem está controlando a fita.
@@ -208,7 +212,7 @@ Tudo abaixo é feito sem regravar a placa, e os valores ficam salvos na memória
 | Liga/desliga | Liga ou desliga a fita |
 | Cor | Cor livre e 7 cores prontas (vermelho, verde, azul, ciano, magenta, amarelo, branco) |
 | Brilho e velocidade | Brilho de 0 a 100% e velocidade dos efeitos de 1 a 100 |
-| Efeito | Os 11 efeitos animados |
+| Efeito | Os 12 efeitos animados |
 | Música (VU) | Fonte do som (Áudio do PC ou Microfone), os 7 efeitos musicais, sensibilidade e ajuste automático de ganho |
 | Fita de LEDs | Quantidade de LEDs (de 1 até o menor valor entre `MAX_LEDS` e o que a memória livre comporta) e pino de dados da fita (a placa reinicia ao aplicar o pino) |
 | Rede Wi-Fi | Procurar redes, conectar, esquecer a rede salva e ajustar a potência do Wi-Fi da placa |
@@ -218,7 +222,7 @@ A lista de pinos oferecida pela página **não inclui** o GPIO 9 (botão BOOT), 
 
 ## O que você pode mudar editando o código
 
-As opções ficam na seção `CONFIGURAÇÕES`, no topo de `led_web_control.ino`. Altere o valor da linha `#define` (ou da constante) correspondente e grave de novo.
+As opções ficam na seção `CONFIGURAÇÕES`, no topo de `led_web_control.ino` (a única fora dela é `DEBUG_TELEMETRY`, um pouco acima). Altere o valor da linha `#define` (ou da constante) correspondente e grave de novo.
 
 ### Placa e desempenho
 
@@ -236,7 +240,7 @@ As opções ficam na seção `CONFIGURAÇÕES`, no topo de `led_web_control.ino`
 
 | Opção | Padrão | Descrição |
 |-------|--------|-----------|
-| `MAX_LEDS` | `512` | Limite máximo do programa (de 1 a 2000). A quantidade realmente aceita também depende da memória livre. Cada LED usa cerca de 130 bytes de RAM (cerca de 30 do programa e cerca de 100 da biblioteca): com 512 LEDs são cerca de 65 KB. Veja a limitação de memória abaixo |
+| `MAX_LEDS` | `512` | Limite máximo do programa (de 1 a 2000). A quantidade realmente aceita também depende da memória livre. Cada LED usa cerca de 125 bytes de RAM (cerca de 25 do programa e cerca de 100 da biblioteca): com 512 LEDs são cerca de 64 KB. Veja a limitação de memória abaixo |
 | `LED_HEAP_RESERVE` | `32768` | Memória livre, em bytes, que o programa sempre deixa de folga para o Wi-Fi e o servidor Web ao calcular quantos LEDs cabem. Aumente se a placa ficar instável com fitas longas |
 | `DEFAULT_LEDS` | `32` | Quantidade inicial, antes de você escolher pela página |
 | `LED_TYPE` | `NEO_GRB + NEO_KHZ800` | Ordem das cores e velocidade da fita. Se as cores saírem trocadas, tente `NEO_RGB` |
@@ -251,6 +255,8 @@ As opções ficam na seção `CONFIGURAÇÕES`, no topo de `led_web_control.ino`
 | `FRAME_MS` | `10` | Intervalo entre quadros das animações, em milissegundos |
 | `FIRE_COOLING` | `90` | Quanto o fogo esfria (maior deixa a chama mais baixa) |
 | `FIRE_SPARKING` | `200` | Chance de nascer uma faísca nova no fogo (0 a 255) |
+| `POLICE_CYCLE` | `50` | Duração do ciclo completo do Giroflex (vermelho e azul), em passos. Maior deixa mais lento. Com `50`, o ciclo dura cerca de 8 s com o slider em 1, 1,7 s em 50 e 0,33 s em 100. Precisa ser um inteiro a partir de 10 que divida 12800 sem resto (por exemplo 25, 40, 50, 64, 80 ou 100) |
+| `POLICE_FLASHES` | `3` | Piscadas de cada lado do Giroflex, por ciclo (1 a 8) |
 
 As duas opções do Arco-íris são independentes, então dá para combinar as quatro formas:
 
@@ -268,7 +274,7 @@ A primeira coluna mostra o valor de `RAINBOW_REVERSE` e depois o de `RAINBOW_REV
 | Opção | Padrão | Descrição |
 |-------|--------|-----------|
 | `BUTTON_ENABLED` | `1` | `0` remove o botão do programa |
-| `BUTTON_PIN` | `9` | GPIO do botão. `9` é o botão BOOT da placa |
+| `BUTTON_PIN` | `9` | GPIO do botão. `9` é o botão BOOT da placa. Os GPIO 11 a 19 (memória flash e USB) são recusados na compilação |
 | `BUTTON_ACTIVE_LOW` | `1` | `1` se o botão liga o pino ao GND (o normal), `0` se liga ao 3,3 V |
 | `BUTTON_DEBOUNCE_MS` | `40` | Tempo de estabilização do sinal, que filtra o tremido do botão |
 
@@ -296,10 +302,10 @@ Se você usar `STA_SSID`, o IP fixo vem das linhas `STATIC_IP_ADDR` (padrão `19
 ### Outras alterações possíveis no código
 
 - **Cores prontas** da página: a lista `presets`, dentro do HTML do arquivo.
-- **Novos efeitos**: exigem acrescentar o efeito no código (função de desenho e número) e na lista da página, que precisam ter a mesma numeração.
+- **Novos efeitos**: exigem acrescentar o efeito no código (função de desenho e número) e na lista da página, que precisam ter a mesma numeração. Os efeitos de música ficam sempre depois dos demais, por isso um efeito animado novo empurra os números deles: ajuste `FIRST_AUDIO_MODE`, `MODE_BEAT_RIPPLES` e `NUM_MODES` e aumente `FX_NUMBERING` (o comentário ao lado explica por quê).
 - **Nome da placa na rede**: `ledstrip`, usado no DHCP, no mDNS e na atualização OTA.
 
-O código valida várias opções na compilação e mostra um erro claro quando o valor é inválido (por exemplo, `LED_PIN` entre 11 e 19 ou `AP_CHANNEL` fora de 0 a 11).
+O código valida várias opções na compilação e mostra um erro claro quando o valor é inválido (por exemplo, `LED_PIN` entre 11 e 19, `AP_CHANNEL` fora de 0 a 11 ou `POLICE_CYCLE` que não divide 12800).
 
 ## Atualização pela rede (OTA)
 
@@ -311,13 +317,16 @@ Depois da primeira gravação por USB, é possível atualizar sem cabo:
 
 Durante a atualização a fita mostra uma barra azul de progresso. Ao terminar fica verde, e vermelha indica erro.
 
+Depois de atualizar, recarregue a página nos aparelhos que estavam com ela aberta: a página antiga continua na tela até ser recarregada, e a numeração dos efeitos pode ter mudado.
+
 ## Segurança
 
 Este projeto foi pensado para uso **doméstico, em rede confiável**.
 
 - A página e os comandos trafegam por **HTTP e WebSocket sem criptografia** (não há HTTPS). Quem estiver na mesma rede pode observar o tráfego.
-- O login usa desafio e resposta (HMAC-SHA256), então a senha não trafega em texto puro. A senha do Wi-Fi é enviada cifrada com uma chave derivada do seu login. Esses mecanismos são implementações próprias do projeto, **não foram auditados** e não substituem HTTPS.
+- O login usa desafio e resposta (HMAC-SHA256), então a senha não trafega em texto puro. A senha do Wi-Fi é enviada cifrada com uma chave derivada do seu login, e, ao trocar a senha do login, a chave nova vai cifrada com a atual. Esses mecanismos são implementações próprias do projeto, **não foram auditados** e não substituem HTTPS.
 - As sessões duram 7 dias sem uso, com no máximo 6 sessões ao mesmo tempo.
+- Uma conexão de controle (WebSocket) que não se identifica em 5 segundos é encerrada, para não ocupar uma das vagas da placa.
 - Após 5 erros seguidos de senha, o login é bloqueado por 15 segundos, depois 30, 60 e assim por diante, até 5 minutos.
 - Troque as senhas de fábrica: a do login (`DEFAULT_PASS`, pela página), a da rede própria (`AP_PASS`) e a da atualização OTA (`OTA_PASS`).
 
@@ -329,6 +338,8 @@ Este projeto foi pensado para uso **doméstico, em rede confiável**.
 - **Um só rádio**: a rede própria acompanha o canal do roteador quando a placa se conecta a ele. Por isso a placa só tenta conectar ao roteador quando nenhum aparelho está usando a rede própria, e demora um pouco mais para voltar ao roteador depois que o último aparelho sai.
 - **Rede própria sempre ligada**: o rádio nunca "dorme", o que mantém a resposta rápida, mas faz a placa esquentar mais. As Super Mini são especialmente sensíveis a isso, e o ajuste de potência pela página existe por esse motivo.
 - **Quantidade de LEDs**: o limite é `MAX_LEDS` (512 por padrão, até 2000 editando o código). Fitas longas atualizam menos vezes por segundo, porque o envio leva cerca de 30 µs por LED: com 512 LEDs são cerca de 43 quadros por segundo, contra 100 com fitas curtas. O comportamento do Wi-Fi com fitas muito longas não foi medido em placa.
+- **Velocidade em fitas longas**: para não sobrecarregar a CPU, o Fogo, os Fogos de artifício e as Ondas na batida deixam de acelerar na parte alta do slider (com 512 LEDs, por volta de 70 a 80).
+- **Demora para acender ao ligar**: a fita só acende depois que o Wi-Fi sobe. Pelo código, são cerca de 4 segundos procurando o melhor canal, mais até 10 segundos se houver um roteador para conectar.
 - **Troca da quantidade de LEDs**: a fita é destruída e recriada com `new`, que é o jeito que o README da biblioteca Adafruit NeoPixel recomenda no lugar de `updateLength()`. Durante alguns milissegundos o pino de dados fica solto, o que pode causar um tremido breve na fita. Trocas muitas vezes seguidas não foram testadas em placa.
 - **Memória em fitas longas**: no ESP32, a biblioteca Adafruit NeoPixel aloca, no primeiro envio, um bloco contínuo de cerca de 96 bytes por LED (estimativa a partir do código da biblioteca: cerca de 48 KB com 512 LEDs) e, se não conseguir, **não envia nada e não avisa**. Para evitar isso, o programa mede a memória livre e o maior bloco contínuo antes de criar a fita, deixa `LED_HEAP_RESERVE` bytes de folga e recusa o que não couber: a página oferece só o máximo possível naquele momento e mostra uma mensagem se um pedido for recusado. No boot, se a quantidade salva não couber, ela é reduzida e a página avisa. Essas contas são estimativas e não foram validadas em placa, e a folga padrão de 32 KB é um palpite razoável, não uma medida. Com `DEBUG_TELEMETRY` ligado, o cartão **Recursos da placa** mostra a memória livre e o maior bloco, para você conferir a folga.
 - **Alternativa que não foi adotada**: existe uma forma de enviar os dados sem esse bloco grande, usada pelo componente `led_strip` da Espressif (periférico RMT com *encoder* em fluxo, ou SPI com DMA). Ela exige um driver próprio, não existe na biblioteca da Adafruit e depende da versão do Arduino-ESP32; com o RMT em fluxo, a Espressif alerta para falhas se as interrupções atrasarem, e o Wi-Fi fica sempre ativo neste projeto. Por isso não foi incluída sem testes em placa.
@@ -344,6 +355,7 @@ Este projeto foi pensado para uso **doméstico, em rede confiável**.
 | Problema | O que fazer |
 |----------|-------------|
 | As cores aparecem trocadas | Em `LED_TYPE`, troque `NEO_GRB` por `NEO_RGB` (ou outra ordem) |
+| Um botão da página liga outro efeito depois de atualizar o firmware | A página aberta é a antiga: recarregue-a |
 | A fita não acende | Confira o GND em comum, o pino escolhido no cartão **Fita de LEDs**, a quantidade de LEDs e se o fio está no pino de dados (DIN) |
 | A fita só acende no pino antigo depois de trocar o pino | Passe o fio de dados para o pino novo. Se persistir, desligue a placa da USB e ligue de novo |
 | Esqueci a senha | Coloque `RESET_AUTH_ON_BOOT` em `1`, grave, entre com `admin` e `mudar123`, troque a senha e volte o valor para `0` |
@@ -368,12 +380,12 @@ São públicos só a página (`/`), o desafio de login (`/api/challenge`), o log
 
 | Rota | Método | Função |
 |------|--------|--------|
-| `/` | GET | Página de controle (pública, para poder mostrar a tela de login) |
+| `/` | GET | Página de controle (pública, para poder mostrar a tela de login). Usa `ETag`: se o navegador já tem a versão atual, a placa responde `304` sem reenviar a página |
 | `/state` | GET | Estado atual da fita |
 | `/api/challenge` | GET | Inicia o login (desafio) |
 | `/api/login` | GET | Conclui o login e devolve o token |
 | `/api/logout` | POST | Encerra a sessão |
-| `/api/passwd` | POST | Altera usuário e senha |
+| `/api/passwd` | POST | Altera usuário e senha (a chave nova vai cifrada com a atual) |
 | `/api/leds` | POST | Troca a quantidade de LEDs (`n=<quantidade>`) e responde se foi aceita (`409` se não houver memória) |
 | `/api/wifi/status` | GET | Estado da conexão Wi-Fi, canal e potência |
 | `/api/wifi/scan` | GET, POST | Inicia a procura de redes (POST) e lê o resultado (GET) |
@@ -385,8 +397,8 @@ São públicos só a página (`/`), o desafio de login (`/api/challenge`), o log
 
 ### WebSocket (porta 81)
 
-- A primeira mensagem precisa ser `auth=<token>`. Antes disso, comandos são ignorados.
-- Depois, os comandos são texto no formato `chave=valor&chave=valor`. As chaves aceitas são `on`, `r`, `g`, `b`, `br`, `sp`, `mode`, `n` (quantidade de LEDs) e `pin` (pino de dados). Um pedido de quantidade que não cabe na memória é ignorado em silêncio por esse caminho; use `POST /api/leds` para receber a resposta.
+- A primeira mensagem precisa ser `auth=<token>`, em até 5 segundos. Qualquer outra coisa encerra a conexão.
+- Depois, os comandos são texto no formato `chave=valor&chave=valor`. As chaves aceitas são `on`, `r`, `g`, `b`, `br`, `sp`, `mode` (número do efeito, de 0 a 18), `n` (quantidade de LEDs) e `pin` (pino de dados). Um pedido de quantidade que não cabe na memória é ignorado em silêncio por esse caminho; use `POST /api/leds` para receber a resposta.
 - Mensagens binárias carregam o áudio analisado pela página: 1 byte com o nível geral, 16 bytes com as faixas de frequência e, opcionalmente, 1 byte com a força da batida detectada.
 
 Exemplo de comando:
