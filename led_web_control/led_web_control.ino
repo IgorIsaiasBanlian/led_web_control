@@ -4,6 +4,7 @@
   na própria placa (ESP32-C3), sem aplicativo e sem servidor externo.
 
   Autoria: Igor Isaias Banlian, com a ajuda do Claude Sonnet 5.5 (Anthropic).
+  Revisão: Claude Opus 5.6 (Anthropic).
 
   Copyright (C) 2026 Igor Isaias Banlian
   SPDX-License-Identifier: GPL-3.0-only

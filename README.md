@@ -7,7 +7,14 @@ Controle uma fita de LEDs RGB endereçável (WS2812B / NeoPixel) pelo navegador,
 ![LEDs](https://img.shields.io/badge/LEDs-WS2812B%20%2F%20NeoPixel-green)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-GPLv3-blue)
 
-Criado por **Igor Isaias Banlian**, com a ajuda do **Claude Sonnet 5.5**. Licença: [GNU GPL v3](#licença).
+<p align="center"><img src="imagens/tela.png" alt="Página de controle no celular: liga e desliga, cor, brilho, velocidade e os 12 efeitos animados" width="300"></p>
+
+Criado por **Igor Isaias Banlian**, com a ajuda do **Claude Sonnet 5.5**, e revisado pelo **Claude Opus 5.6**. Licença: [GNU GPL v3](#licença).
+
+> [!NOTE]
+> O projeto foi gravado e usado pelo autor em uma LILYGO T8-C3 e em duas ESP32-C3 Super Mini. As mudanças da revisão de 26/12/2026 passaram em simulação e ainda precisam ser conferidas em placa. Veja [Estado dos testes](#estado-dos-testes).
+
+Prefere controlar por Bluetooth, sem usar Wi-Fi? Veja o projeto irmão, [led_ble_control](https://github.com/IgorIsaiasBanlian/led_ble_control).
 
 ## Sumário
 
@@ -17,6 +24,7 @@ Criado por **Igor Isaias Banlian**, com a ajuda do **Claude Sonnet 5.5**. Licen�
 - [Ligações (fiação)](#ligações-fiação)
 - [Bibliotecas e configuração da IDE](#bibliotecas-e-configuração-da-ide)
 - [Instalação e primeiro uso](#instalação-e-primeiro-uso)
+- [Navegadores e áudio](#navegadores-e-áudio)
 - [O que você pode mudar pela interface web](#o-que-você-pode-mudar-pela-interface-web)
 - [O que você pode mudar editando o código](#o-que-você-pode-mudar-editando-o-código)
 - [Atualização pela rede (OTA)](#atualização-pela-rede-ota)
@@ -25,6 +33,8 @@ Criado por **Igor Isaias Banlian**, com a ajuda do **Claude Sonnet 5.5**. Licen�
 - [Solução de problemas](#solução-de-problemas)
 - [Para desenvolvedores](#para-desenvolvedores)
 - [Estrutura do repositório](#estrutura-do-repositório)
+- [Estado dos testes](#estado-dos-testes)
+- [Versões](#versões)
 - [Autoria](#autoria)
 - [Licença](#licença)
 - [Créditos](#créditos)
@@ -77,8 +87,12 @@ Efeitos animados (a cor escolhida vale onde indicado):
 | 10 | Nascer do sol | Do vermelho escuro ao branco quente; o slider de velocidade define a duração, de 60 minutos a 1 minuto | Não |
 | 11 | Giroflex da polícia | Imita um giroflex em régua: a metade do começo da fita dá 3 piscadas vermelhas, depois a metade do fim dá 3 piscadas azuis, e assim por diante. O slider de velocidade muda o ritmo | Não (é sempre vermelho e azul) |
 
-> [!CAUTION]
-> O Giroflex pisca rápido: cerca de 3 a 4 vezes por segundo no meio do slider de velocidade e até 18 vezes por segundo no máximo. Luzes piscando podem provocar crises em pessoas com epilepsia fotossensível. Avise quem estiver por perto e, na dúvida, use velocidade e brilho baixos.
+Cada efeito em três momentos, de cima para baixo, numa fita de 32 LEDs (o começo da fita fica à esquerda). As imagens foram geradas pelo próprio código dos efeitos, em simulação:
+
+![Os 12 efeitos animados em uma fita de 32 LEDs](imagens/efeitos.png)
+
+> [!WARNING]
+> O **Giroflex da polícia** pisca forte: são cerca de 3,5 piscadas por segundo com a velocidade em 50, e 18 por segundo em 100. Luzes que piscam mais de 3 vezes por segundo podem provocar crises em pessoas com epilepsia fotossensível; com a velocidade abaixo de 45 ele fica dentro desse limite. O efeito é decorativo: não use em veículos, porque luzes que imitam as de emergência costumam ser proibidas nas vias públicas.
 
 Efeitos que reagem à música (precisam do áudio capturado pela página):
 
@@ -92,12 +106,14 @@ Efeitos que reagem à música (precisam do áudio capturado pela página):
 | 17 | Ondas na batida | A cada batida detectada nasce uma onda no centro | Não |
 | 18 | Cor pelo som | A fita toda muda de cor: graves em vermelho, médios em verde, agudos em azul | Não |
 
+![Os 7 efeitos que reagem à música, com um som de teste](imagens/efeitos-musica.png)
+
 ### Música
 
 - **Áudio do PC**: captura o som que o computador está tocando.
 - **Microfone**: captura o som do ambiente (é a única opção no Android, que não permite capturar o áudio interno do aparelho).
 - Controle de sensibilidade (que também ajusta a detecção de batidas) e ajuste automático de ganho.
-- Como a página é servida por HTTP, o Chrome só libera a captura de áudio depois de uma configuração única (veja [Solução de problemas](#solução-de-problemas)).
+- Como a página é servida por HTTP, o Chrome só libera a captura de áudio depois de uma configuração única (veja [Navegadores e áudio](#navegadores-e-áudio)).
 
 ### Rede Wi-Fi
 
@@ -142,17 +158,7 @@ Placas ESP32 de outras famílias (ESP32 clássico, S2, S3) **não foram testadas
 | 5 V | Fonte de 5 V (**não** pelo pino da placa em fitas grandes) |
 | GND | GND da fonte **e** GND da placa (sempre em comum) |
 
-```text
-Fonte 5 V (+) ──────────────┬──────────────► 5 V da fita
-                            │
-              capacitor 1000 µF (recomendado)
-                            │
-Fonte 5 V (-) ──────────────┼──────────────► GND da fita
-                            │
-Placa ESP32-C3  GND ────────┘
-Placa ESP32-C3  GPIO ──[ 330 Ω ]───────────► DIN da fita
-Placa ESP32-C3  USB ── cabo USB (alimenta só a placa)
-```
+![Ligações: a fonte de 5 V alimenta a fita, o GND da fonte, da fita e da placa fica em comum, e o GPIO da placa vai ao DIN da fita passando por um resistor de 330 ohms. O cabo USB alimenta só a placa.](imagens/ligacao.png)
 
 Observações:
 
@@ -191,17 +197,39 @@ As demais bibliotecas usadas (`WiFi`, `WebServer`, `ESPmDNS`, `ArduinoOTA`, `Pre
 
 1. Abra o arquivo `led_web_control/led_web_control.ino` na Arduino IDE. A pasta e o arquivo precisam manter o mesmo nome.
 2. Se for usar a **ESP32-C3 Super Mini**, mude `BOARD_PROFILE_SUPERMINI` para `1` na seção de configurações.
-3. Selecione a placa e a porta, e grave pelo cabo USB.
-4. No celular ou no computador, conecte-se à rede Wi-Fi **`LED-Controller`** (senha `12345678`) e abra `http://192.168.4.1`.
-5. Entre com o login de fábrica: usuário `admin` e senha `mudar123`.
-6. **Troque a senha** no cartão **Conta**, em **Alterar usuário / senha**.
-7. No cartão **Rede Wi-Fi**, procure e escolha a rede da sua casa (somente 2,4 GHz). Depois de conectar, o IP recebido aparece no topo da página.
-8. No cartão **Fita de LEDs**, informe a quantidade de LEDs da sua fita. Se o fio de dados estiver em outro pino, escolha o pino correto.
+3. Na mesma seção, troque a senha da rede da placa (`AP_PASS`) e a da atualização (`OTA_PASS`).
+4. Selecione a placa e a porta, e grave pelo cabo USB.
+5. No celular ou no computador, conecte-se à rede Wi-Fi **`LED-Controller`** (senha `12345678`, ou a que você escreveu em `AP_PASS`) e abra `http://192.168.4.1`.
+6. Entre com o login de fábrica: usuário `admin` e senha `mudar123`.
+7. **Troque a senha** no cartão **Conta**, em **Alterar usuário / senha** (a nova precisa ter pelo menos 6 caracteres).
+8. No cartão **Rede Wi-Fi**, procure e escolha a rede da sua casa (somente 2,4 GHz). Depois de conectar, o IP recebido aparece no topo da página.
+9. No cartão **Fita de LEDs**, informe a quantidade de LEDs da sua fita. Se o fio de dados estiver em outro pino, escolha o pino correto.
 
 Depois disso, a página também abre pelo IP mostrado no topo ou por `http://ledstrip.local` (o nome `ledstrip` também pode funcionar sem o `.local`, dependendo do seu roteador e do sistema).
 
 > [!NOTE]
 > Para a primeira conexão, prefira a rede própria da placa (`LED-Controller`). Se você estiver usando a rede da sua casa e trocar de rede pela página, a página perde o contato com a placa.
+
+## Navegadores e áudio
+
+O controle da fita é uma página comum e não depende de um navegador específico. Só a captura de som tem restrições:
+
+| Aparelho | Controle da fita | Áudio do PC | Microfone |
+|----------|------------------|-------------|-----------|
+| Computador, com Chrome ou Edge | Sim | Sim (*) | Sim (*) |
+| Android, com Chrome | Sim | Não: o Android não deixa a página capturar o som interno | Sim (*) |
+| iPhone e iPad | Sim | Não | Não: eles só liberam o microfone em páginas HTTPS |
+| Firefox | Sim | Não testado | Não testado |
+
+O autor usou o projeto no Chrome, no Windows 11 e no Android.
+
+(*) Como a página é HTTP, o navegador só libera o som depois desta configuração, feita uma vez em cada aparelho:
+
+1. Abra `chrome://flags/#unsafely-treat-insecure-origin-as-secure` (no Edge, `edge://flags`).
+2. Na caixa de texto, escreva o endereço que você usa para abrir a página, por exemplo `http://192.168.4.1`. Se usa mais de um, como o IP recebido do roteador, separe por vírgula.
+3. Mude a opção para **Enabled** e reinicie o navegador.
+
+Ao tocar em **Áudio do PC**, escolha uma guia ou a tela inteira e marque a opção de compartilhar o áudio. Em alguns sistemas o navegador só oferece o som de uma guia.
 
 ## O que você pode mudar pela interface web
 
@@ -217,6 +245,12 @@ Tudo abaixo é feito sem regravar a placa, e os valores ficam salvos na memória
 | Fita de LEDs | Quantidade de LEDs (de 1 até o menor valor entre `MAX_LEDS` e o que a memória livre comporta) e pino de dados da fita (a placa reinicia ao aplicar o pino) |
 | Rede Wi-Fi | Procurar redes, conectar, esquecer a rede salva e ajustar a potência do Wi-Fi da placa |
 | Conta | Alterar usuário e senha e sair da sessão |
+
+<p align="center">
+  <img src="imagens/musica.png" alt="Cartão Música: fonte do som, nível, efeitos musicais e sensibilidade" width="31%">
+  <img src="imagens/fita.png" alt="Cartão Fita de LEDs: quantidade de LEDs e pino de dados" width="31%">
+  <img src="imagens/wifi.png" alt="Cartão Rede Wi-Fi: redes encontradas, senha e conexão" width="31%">
+</p>
 
 A lista de pinos oferecida pela página **não inclui** o GPIO 9 (botão BOOT), os GPIO 11 a 19 (memória flash e USB) nem o pino do botão físico. Com `DEBUG_TELEMETRY` ligado e sem USB CDC ativo, os GPIO 20 e 21 também ficam de fora, porque o Serial os usa. O pino do LED comum da placa (`ONBOARD_LED_PIN`) aparece na lista com uma marcação, porque escolhê-lo faz o LED acender junto com os dados da fita.
 
@@ -240,7 +274,7 @@ As opções ficam na seção `CONFIGURAÇÕES`, no topo de `led_web_control.ino`
 
 | Opção | Padrão | Descrição |
 |-------|--------|-----------|
-| `MAX_LEDS` | `512` | Limite máximo do programa (de 1 a 2000). A quantidade realmente aceita também depende da memória livre. Cada LED usa cerca de 125 bytes de RAM (cerca de 25 do programa e cerca de 100 da biblioteca): com 512 LEDs são cerca de 64 KB. Veja a limitação de memória abaixo |
+| `MAX_LEDS` | `512` | Limite máximo do programa (de 1 a 2000). A quantidade realmente aceita também depende da memória livre. Cada LED usa cerca de 125 bytes de RAM (cerca de 25 do programa e cerca de 100 da biblioteca): com 512 LEDs são cerca de 64 KB. Veja [Memória em fitas longas](#memória-em-fitas-longas) |
 | `LED_HEAP_RESERVE` | `32768` | Memória livre, em bytes, que o programa sempre deixa de folga para o Wi-Fi e o servidor Web ao calcular quantos LEDs cabem. Aumente se a placa ficar instável com fitas longas |
 | `DEFAULT_LEDS` | `32` | Quantidade inicial, antes de você escolher pela página |
 | `LED_TYPE` | `NEO_GRB + NEO_KHZ800` | Ordem das cores e velocidade da fita. Se as cores saírem trocadas, tente `NEO_RGB` |
@@ -332,47 +366,69 @@ Este projeto foi pensado para uso **doméstico, em rede confiável**.
 
 ## Limitações
 
-- **Placas**: testado apenas em ESP32-C3 (LILYGO T8-C3 V1.0 e Super Mini). Outras famílias do ESP32 não foram testadas.
-- **Núcleo do ESP32**: usado com o Arduino-ESP32 4.0.0. Outras versões não foram verificadas em placa.
-- **Wi-Fi de 2,4 GHz apenas**: a placa não enxerga redes de 5 GHz.
-- **Um só rádio**: a rede própria acompanha o canal do roteador quando a placa se conecta a ele. Por isso a placa só tenta conectar ao roteador quando nenhum aparelho está usando a rede própria, e demora um pouco mais para voltar ao roteador depois que o último aparelho sai.
-- **Rede própria sempre ligada**: o rádio nunca "dorme", o que mantém a resposta rápida, mas faz a placa esquentar mais. As Super Mini são especialmente sensíveis a isso, e o ajuste de potência pela página existe por esse motivo.
-- **Quantidade de LEDs**: o limite é `MAX_LEDS` (512 por padrão, até 2000 editando o código). Fitas longas atualizam menos vezes por segundo, porque o envio leva cerca de 30 µs por LED: com 512 LEDs são cerca de 43 quadros por segundo, contra 100 com fitas curtas. O comportamento do Wi-Fi com fitas muito longas não foi medido em placa.
-- **Velocidade em fitas longas**: para não sobrecarregar a CPU, o Fogo, os Fogos de artifício e as Ondas na batida deixam de acelerar na parte alta do slider (com 512 LEDs, por volta de 70 a 80).
-- **Demora para acender ao ligar**: a fita só acende depois que o Wi-Fi sobe. Pelo código, são cerca de 4 segundos procurando o melhor canal, mais até 10 segundos se houver um roteador para conectar.
-- **Troca da quantidade de LEDs**: a fita é destruída e recriada com `new`, que é o jeito que o README da biblioteca Adafruit NeoPixel recomenda no lugar de `updateLength()`. Durante alguns milissegundos o pino de dados fica solto, o que pode causar um tremido breve na fita. Trocas muitas vezes seguidas não foram testadas em placa.
-- **Memória em fitas longas**: no ESP32, a biblioteca Adafruit NeoPixel aloca, no primeiro envio, um bloco contínuo de cerca de 96 bytes por LED (estimativa a partir do código da biblioteca: cerca de 48 KB com 512 LEDs) e, se não conseguir, **não envia nada e não avisa**. Para evitar isso, o programa mede a memória livre e o maior bloco contínuo antes de criar a fita, deixa `LED_HEAP_RESERVE` bytes de folga e recusa o que não couber: a página oferece só o máximo possível naquele momento e mostra uma mensagem se um pedido for recusado. No boot, se a quantidade salva não couber, ela é reduzida e a página avisa. Essas contas são estimativas e não foram validadas em placa, e a folga padrão de 32 KB é um palpite razoável, não uma medida. Com `DEBUG_TELEMETRY` ligado, o cartão **Recursos da placa** mostra a memória livre e o maior bloco, para você conferir a folga.
-- **Alternativa que não foi adotada**: existe uma forma de enviar os dados sem esse bloco grande, usada pelo componente `led_strip` da Espressif (periférico RMT com *encoder* em fluxo, ou SPI com DMA). Ela exige um driver próprio, não existe na biblioteca da Adafruit e depende da versão do Arduino-ESP32; com o RMT em fluxo, a Espressif alerta para falhas se as interrupções atrasarem, e o Wi-Fi fica sempre ativo neste projeto. Por isso não foi incluída sem testes em placa.
-- **Uma única fita**, em um único pino de dados.
-- **Interface somente em português.**
-- **Áudio do PC**: depende do navegador (Chrome ou similar) e de uma configuração única por ser HTTP. No Android só o microfone está disponível.
-- **Troca de pino**: a placa reinicia, e a fita precisa ter o fio movido para o novo pino.
-- **Sem integrações externas**: não há MQTT, aplicativo, controle por voz ou agendamento (exceto a duração do efeito Nascer do sol).
-- **Consumo elétrico**: a corrente cresce com a quantidade de LEDs e o brilho, e a fonte precisa suportar isso.
+**Placa e rede**
+
+- Testado apenas em ESP32-C3 (LILYGO T8-C3 V1.0 e Super Mini), com o Arduino-ESP32 4.0.0. Outras famílias do ESP32 e outras versões não foram verificadas em placa.
+- Só Wi-Fi de 2,4 GHz: a placa não enxerga redes de 5 GHz.
+- A placa tem um rádio só. A rede própria acompanha o canal do roteador, por isso a placa só tenta voltar ao roteador quando nenhum aparelho está usando a rede própria.
+- A rede própria fica sempre ligada e o rádio nunca "dorme". A resposta é rápida, mas a placa esquenta mais. As Super Mini são especialmente sensíveis a isso: ajuste a potência pela página.
+- Ao ligar, a fita só acende depois que o Wi-Fi sobe. Pelo código, são cerca de 4 segundos procurando o melhor canal, mais até 10 segundos se houver um roteador para conectar.
+
+**Fita**
+
+- Uma única fita, em um único pino de dados. Ao trocar o pino, a placa reinicia e o fio precisa ser movido.
+- O limite é `MAX_LEDS` (512 por padrão, até 2000 editando o código) e depende da memória livre (veja [Memória em fitas longas](#memória-em-fitas-longas)).
+- Fitas longas atualizam menos vezes por segundo, porque o envio leva cerca de 30 µs por LED: com 512 LEDs são cerca de 43 quadros por segundo, contra 100 com fitas curtas.
+- Para não sobrecarregar a CPU em fitas longas, o Fogo, os Fogos de artifício e as Ondas na batida deixam de acelerar na parte alta do slider (com 512 LEDs, por volta de 70 a 80).
+- Ao trocar a quantidade de LEDs, o pino de dados fica solto por alguns milissegundos, o que pode causar um tremido breve.
+- A corrente cresce com a quantidade de LEDs e o brilho, e a fonte precisa suportar isso.
+
+**Página**
+
+- Interface somente em português.
+- A captura de som depende do navegador (veja [Navegadores e áudio](#navegadores-e-áudio)). Os efeitos musicais precisam da página aberta.
+- Sem integrações externas: não há MQTT, aplicativo, controle por voz ou agendamento (exceto a duração do efeito Nascer do sol).
 
 ## Solução de problemas
 
+### Fita e cores
+
 | Problema | O que fazer |
 |----------|-------------|
-| As cores aparecem trocadas | Em `LED_TYPE`, troque `NEO_GRB` por `NEO_RGB` (ou outra ordem) |
-| Um botão da página liga outro efeito depois de atualizar o firmware | A página aberta é a antiga: recarregue-a |
 | A fita não acende | Confira o GND em comum, o pino escolhido no cartão **Fita de LEDs**, a quantidade de LEDs e se o fio está no pino de dados (DIN) |
+| As cores aparecem trocadas | Em `LED_TYPE`, troque `NEO_GRB` por `NEO_RGB` (ou outra ordem) |
 | A fita só acende no pino antigo depois de trocar o pino | Passe o fio de dados para o pino novo. Se persistir, desligue a placa da USB e ligue de novo |
+| O Arco-íris flui para o lado oposto ao que eu quero | Troque o valor de `RAINBOW_REVERSE` (o padrão é `1`) e grave de novo. Isso só inverte o movimento, sem mudar a ordem das cores |
+| A ordem das cores do Arco-íris está oposta à que eu quero (depois do vermelho vem o magenta, e eu queria o amarelo) | Troque o valor de `RAINBOW_REVERSE_COLORS` (o padrão é `1`) e grave de novo. Isso não muda o sentido do movimento |
+
+### Página, login e rede
+
+| Problema | O que fazer |
+|----------|-------------|
 | Esqueci a senha | Coloque `RESET_AUTH_ON_BOOT` em `1`, grave, entre com `admin` e `mudar123`, troque a senha e volte o valor para `0` |
-| A rede `LED-Controller` demora a aparecer ou a placa esquenta | Reduza a potência do Wi-Fi no cartão **Rede Wi-Fi**. Use uma fonte e um cabo USB bons e, se possível, um capacitor de 10 a 100 µF entre 5 V e GND perto da placa |
-| A página fica lenta | A potência do Wi-Fi pode estar baixa demais: aumente-a no cartão **Rede Wi-Fi** |
+| Um botão da página liga outro efeito depois de atualizar o firmware | A página aberta é a antiga: recarregue-a |
 | O celular diz que a rede própria está "sem internet" | É esperado, porque a rede da placa não dá acesso à internet. Mantenha a conexão e, se a página não abrir, desligue temporariamente os dados móveis |
+| `http://ledstrip.local` não abre | Alguns aparelhos e roteadores não resolvem esse nome. Use o IP mostrado no topo da página |
+| A página fica lenta | A potência do Wi-Fi pode estar baixa demais: aumente-a no cartão **Rede Wi-Fi** |
 | Muitas redes Wi-Fi por perto | Mantenha `AP_CHANNEL` em `0` (automático) e `AP_FORCE_HT20` em `1`, ou teste um canal fixo (1, 6 ou 11) |
-| Áudio do PC não aparece no Chrome | Abra `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, adicione o endereço da página (por exemplo `http://192.168.4.1`), ative a opção e reinicie o Chrome |
-| Erro de compilação com `WIFI_BW_HT20` | O código já trata as versões 3.x e 4.x. Se a sua versão ainda reclamar, defina `LED_WIFI_BW_20MHZ` com o nome que o compilador sugerir |
-| O LED verde da LILYGO T8-C3 fica aceso | Ele fica no GPIO3. Se o pino de dados escolhido no cartão **Fita de LEDs** for o 3, o LED acende junto com os dados da fita: escolha outro pino. Fora isso, ele não deve ficar aceso com este firmware, porque os pinos que a página oferece e que não estão em uso ficam flutuantes, sem pull-up |
-| O Arco-íris flui para o lado oposto ao que eu quero | Em `RAINBOW_REVERSE`, troque o valor (o padrão é `1`; use `0` para o sentido oposto) e grave de novo. Isso só inverte o movimento das cores, sem mudar a ordem delas; se as cores estiverem trocadas (por exemplo, o vermelho aparece verde), o problema é `LED_TYPE` |
-| A ordem das cores do Arco-íris está oposta à que eu quero (depois do vermelho vem o magenta, e eu queria o amarelo) | Troque `RAINBOW_REVERSE_COLORS` (o padrão é `1`; use `0` para a ordem oposta) e grave de novo. Isso não muda o sentido do movimento, que é escolhido por `RAINBOW_REVERSE` |
+| O áudio não funciona no Chrome | Siga a configuração de [Navegadores e áudio](#navegadores-e-áudio) |
+
+### Placa e gravação
+
+| Problema | O que fazer |
+|----------|-------------|
 | A placa não inicia ao ligar | Verifique se o botão BOOT está solto e se a fita não está ligada em um pino de inicialização (GPIO 2, 8 ou 9) |
+| A rede `LED-Controller` demora a aparecer ou a placa esquenta | Reduza a potência do Wi-Fi no cartão **Rede Wi-Fi**. Use uma fonte e um cabo USB bons e, se possível, um capacitor de 10 a 100 µF entre 5 V e GND perto da placa |
+| O LED verde da LILYGO T8-C3 fica aceso | Ele fica no GPIO3. Se esse for o pino escolhido no cartão **Fita de LEDs**, ele acende junto com os dados da fita: escolha outro pino. Fora isso, ele não deve ficar aceso com este firmware |
+| Erro de compilação com `WIFI_BW_HT20` | O código já trata as versões 3.x e 4.x. Se a sua versão ainda reclamar, defina `LED_WIFI_BW_20MHZ` com o nome que o compilador sugerir |
 
 ## Para desenvolvedores
 
-O arquivo é um único sketch. Os módulos internos (login, potência do Wi-Fi, gerenciamento da rede, botão e efeitos) são separados por comentários no código.
+O firmware e a página ficam num único sketch, sem bibliotecas externas na página. O HTML está em `INDEX_HTML`, e os módulos (login, potência do Wi-Fi, gerenciamento da rede, botão e efeitos) são separados por comentários.
+
+- A numeração dos efeitos existe em dois lugares que precisam bater: `NUM_MODES` e as constantes vizinhas no firmware, e as listas `fxNames` e `audNames` na página.
+- A fase dos efeitos (`phase`) dá a volta em 12800 passos. O período de um efeito novo precisa dividir esse número, senão a animação dá um salto na volta.
+- A chave derivada da senha é calculada do mesmo jeito em C++ e em JavaScript (`deriveKey`): se mudar um lado, mude o outro.
 
 ### Rotas HTTP
 
@@ -407,21 +463,80 @@ Exemplo de comando:
 r=255&g=80&b=0&br=70&mode=3
 ```
 
+### Memória em fitas longas
+
+No ESP32, a biblioteca Adafruit NeoPixel aloca, no primeiro envio, um bloco contínuo de cerca de 96 bytes por LED (cerca de 48 KB com 512 LEDs) e, se não conseguir, **não envia nada e não avisa**. Por isso o programa mede a memória livre e o maior bloco contínuo antes de criar a fita, deixa `LED_HEAP_RESERVE` bytes de folga e recusa o que não couber. No boot, se a quantidade salva não couber, ela é reduzida e a página avisa.
+
+Essas contas são estimativas a partir do código da biblioteca, e a folga padrão de 32 KB é um palpite razoável, não uma medida em placa. Com `DEBUG_TELEMETRY` ligado, o cartão **Recursos da placa** mostra a memória livre e o maior bloco.
+
+Para trocar a quantidade de LEDs, a fita é destruída e recriada com `new`, como o README da biblioteca recomenda no lugar de `updateLength()`.
+
+Existe uma forma de enviar os dados sem esse bloco grande, usada pelo componente `led_strip` da Espressif (RMT com *encoder* em fluxo, ou SPI com DMA). Ela exige um driver próprio e, com o RMT em fluxo, pode falhar se as interrupções atrasarem, o que é um risco com o Wi-Fi sempre ativo. Por isso não foi incluída sem testes em placa.
+
 ## Estrutura do repositório
 
 ```text
 .
 ├── LICENSE
 ├── README.md
+├── imagens/                (imagens usadas neste README)
+│   ├── efeitos.png
+│   ├── efeitos-musica.png
+│   ├── fita.png
+│   ├── ligacao.png
+│   ├── musica.png
+│   ├── tela.png
+│   └── wifi.png
 └── led_web_control/
-    └── led_web_control.ino
+    └── led_web_control.ino (firmware e página de controle)
 ```
 
 O arquivo `LICENSE` contém o texto completo da GNU GPL v3.
 
+## Estado dos testes
+
+**Em placa, pelo autor**: as versões anteriores à revisão de 26/12/2026 foram compiladas, gravadas e usadas na LILYGO T8-C3 V1.0 e na ESP32-C3 Super Mini. A revisão ainda precisa dessa conferência.
+
+**No computador**: os tipos e as chamadas do código da revisão foram conferidos contra os arquivos oficiais do Arduino-ESP32 4.0.0, em 10 combinações de opções, sem erros nem avisos (não é uma compilação completa). A página real foi usada no Chrome com uma placa simulada: login, efeitos, cor, brilho, potência, conexão a uma rede, reinício da placa, troca de senha, dois aparelhos, quantidade de LEDs e microfone. Todos os efeitos rodaram com 1 a 512 LEDs. Nada disso substitui a placa.
+
+**Ainda falta medir em placa**: o tempo e a memória com fitas muito longas, trocas seguidas da quantidade de LEDs e o ganho de CPU da revisão.
+
+## Versões
+
+### Revisão de 26/12/2026
+
+**Novo**
+
+- Efeito **Giroflex da polícia**, igual ao do [led_ble_control](https://github.com/IgorIsaiasBanlian/led_ble_control). Os efeitos de música passaram para os números 12 a 18.
+- Ao falhar uma conexão, a página diz quando a senha do Wi-Fi provavelmente está errada, em vez de "tempo esgotado".
+- A página só é enviada de novo ao navegador quando muda.
+
+**Corrigido no firmware**
+
+- "Esquecer a rede salva" apagava também a potência do Wi-Fi.
+- Um erro na atualização pela rede deixava a fita vermelha quando ela estava desligada.
+- O Scanner começava com um clarão. Agora todo efeito parte do início.
+- O Meteoro ficava mais lento em fitas longas, em velocidade alta.
+- Conexões que nunca faziam login podiam ocupar todas as vagas da placa.
+
+**Corrigido na página**
+
+- O botão continuava em "Desligado" ao escolher uma cor com a fita desligada, embora ela acendesse.
+- Uma mudança vinda do botão físico ou de outro aparelho se perdia se chegasse enquanto você mexia num controle.
+- A potência escolhida na lista voltava sozinha ao valor anterior.
+- Uma falha rápida de rede apagava o login salvo.
+- Na troca de senha, a chave nova passava sem cifra pela rede.
+
+### Anteriores
+
+O histórico está nos [commits](https://github.com/IgorIsaiasBanlian/led_web_control/commits/main) do repositório.
+
 ## Autoria
 
-Projeto criado por **Igor Isaias Banlian**, com a ajuda do **Claude Sonnet 5.5**, assistente de inteligência artificial da Anthropic, que colaborou na escrita do código e desta documentação.
+Projeto criado por **Igor Isaias Banlian**, com a ajuda de dois modelos de inteligência artificial da Anthropic:
+
+- **Claude Sonnet 5.5**: colaborou na escrita do código e desta documentação.
+- **Claude Opus 5.6**: revisou o projeto (código, comentários e documentação), corrigiu os problemas encontrados e acrescentou o efeito Giroflex da polícia.
 
 ## Licença
 
