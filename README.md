@@ -60,6 +60,7 @@ Como funciona, em resumo:
 - Brilho com curva de gama: cada passo do slider parece o mesmo aumento. Em 1% a fita já acende, e em 0% apaga de verdade.
 - Em brilho baixo, as cores fixas usam *dithering* (alternância entre níveis vizinhos) para manter a cor correta.
 - Velocidade em escala exponencial, de 6 a 150 passos por segundo.
+- Com a cor parada ou a fita apagada, o último quadro é reenviado a cada segundo: a fita volta sozinha se a fonte dela for ligada depois da placa.
 - Botão físico opcional para ligar e desligar (por padrão usa o botão BOOT da placa).
 - Mais de um aparelho pode ter a página aberta: uma mudança feita em um aparece nos outros.
 
@@ -287,9 +288,10 @@ As opções ficam na seção `CONFIGURAÇÕES`, no topo de `led_web_control.ino`
 | `RAINBOW_REVERSE` | `1` | Sentido do **movimento** do Arco-íris: `0` = as cores andam em direção ao início da fita (o lado da placa, onde entra o fio de dados); `1` = em direção ao fim (padrão). Não altera a ordem das cores. Aceita só 0 ou 1 |
 | `RAINBOW_REVERSE_COLORS` | `1` | **Ordem** das cores do Arco-íris ao longo da fita, do início para o fim: `0` = vermelho, amarelo, verde, ciano, azul, magenta; `1` = vermelho, magenta, azul, ciano, verde, amarelo (padrão). Não altera o sentido do movimento. Aceita só 0 ou 1 |
 | `FRAME_MS` | `10` | Intervalo entre quadros das animações, em milissegundos |
+| `IDLE_REFRESH_MS` | `1000` | De quanto em quanto tempo, em milissegundos, o último quadro é reenviado com a fita parada (cor fixa ou apagada). `0` desliga o reenvio |
 | `FIRE_COOLING` | `90` | Quanto o fogo esfria (maior deixa a chama mais baixa) |
 | `FIRE_SPARKING` | `200` | Chance de nascer uma faísca nova no fogo (0 a 255) |
-| `POLICE_CYCLE` | `50` | Duração do ciclo completo do Giroflex (vermelho e azul), em passos. Maior deixa mais lento. Com `50`, o ciclo dura cerca de 8 s com o slider em 1, 1,7 s em 50 e 0,33 s em 100. Precisa ser um inteiro a partir de 10 que divida 12800 sem resto (por exemplo 25, 40, 50, 64, 80 ou 100) |
+| `POLICE_CYCLE` | `50` | Duração do ciclo completo do Giroflex (vermelho e azul), em passos. Maior deixa mais lento. Com `50`, o ciclo dura cerca de 8 s com o slider em 1, 1,7 s em 50 e 0,33 s em 100. Aceita de 10 para cima |
 | `POLICE_FLASHES` | `3` | Piscadas de cada lado do Giroflex, por ciclo (1 a 8) |
 
 As duas opções do Arco-íris são independentes, então dá para combinar as quatro formas:
@@ -339,7 +341,7 @@ Se você usar `STA_SSID`, o IP fixo vem das linhas `STATIC_IP_ADDR` (padrão `19
 - **Novos efeitos**: exigem acrescentar o efeito no código (função de desenho e número) e na lista da página, que precisam ter a mesma numeração. Os efeitos de música ficam sempre depois dos demais, por isso um efeito animado novo empurra os números deles: ajuste `FIRST_AUDIO_MODE`, `MODE_BEAT_RIPPLES` e `NUM_MODES` e aumente `FX_NUMBERING` (o comentário ao lado explica por quê).
 - **Nome da placa na rede**: `ledstrip`, usado no DHCP, no mDNS e na atualização OTA.
 
-O código valida várias opções na compilação e mostra um erro claro quando o valor é inválido (por exemplo, `LED_PIN` entre 11 e 19, `AP_CHANNEL` fora de 0 a 11 ou `POLICE_CYCLE` que não divide 12800).
+O código valida várias opções na compilação e mostra um erro claro quando o valor é inválido (por exemplo, `LED_PIN` entre 11 e 19, `AP_CHANNEL` fora de 0 a 11 ou `POLICE_FLASHES` fora de 1 a 8).
 
 ## Atualização pela rede (OTA)
 
@@ -379,7 +381,7 @@ Este projeto foi pensado para uso **doméstico, em rede confiável**.
 - Uma única fita, em um único pino de dados. Ao trocar o pino, a placa reinicia e o fio precisa ser movido.
 - O limite é `MAX_LEDS` (512 por padrão, até 2000 editando o código) e depende da memória livre (veja [Memória em fitas longas](#memória-em-fitas-longas)).
 - Fitas longas atualizam menos vezes por segundo, porque o envio leva cerca de 30 µs por LED: com 512 LEDs são cerca de 43 quadros por segundo, contra 100 com fitas curtas.
-- Para não sobrecarregar a CPU em fitas longas, o Fogo, os Fogos de artifício e as Ondas na batida deixam de acelerar na parte alta do slider (com 512 LEDs, por volta de 70 a 80).
+- Para não sobrecarregar a CPU em fitas longas, o Fogo deixa de acelerar na parte alta do slider (com 512 LEDs, por volta de 70). Com `MAX_LEDS` aumentado e mais de 512 LEDs, outros efeitos também ficam mais lentos em velocidade alta.
 - Ao trocar a quantidade de LEDs, o pino de dados fica solto por alguns milissegundos, o que pode causar um tremido breve.
 - A corrente cresce com a quantidade de LEDs e o brilho, e a fonte precisa suportar isso.
 
@@ -427,7 +429,7 @@ Este projeto foi pensado para uso **doméstico, em rede confiável**.
 O firmware e a página ficam num único sketch, sem bibliotecas externas na página. O HTML está em `INDEX_HTML`, e os módulos (login, potência do Wi-Fi, gerenciamento da rede, botão e efeitos) são separados por comentários.
 
 - A numeração dos efeitos existe em dois lugares que precisam bater: `NUM_MODES` e as constantes vizinhas no firmware, e as listas `fxNames` e `audNames` na página.
-- A fase dos efeitos (`phase`) dá a volta em 12800 passos. O período de um efeito novo precisa dividir esse número, senão a animação dá um salto na volta.
+- A fase dos efeitos (`phase`) dá a volta em 12800 passos. O período de um efeito novo precisa dividir esse número, senão a animação dá um salto na volta. O Giroflex não depende disso, porque tem contador próprio.
 - A chave derivada da senha é calculada do mesmo jeito em C++ e em JavaScript (`deriveKey`): se mudar um lado, mude o outro.
 
 ### Rotas HTTP
@@ -497,7 +499,7 @@ O arquivo `LICENSE` contém o texto completo da GNU GPL v3.
 
 **Em placa, pelo autor**: as versões anteriores à revisão de 26/12/2026 foram compiladas, gravadas e usadas na LILYGO T8-C3 V1.0 e na ESP32-C3 Super Mini. A revisão ainda precisa dessa conferência.
 
-**No computador**: os tipos e as chamadas do código da revisão foram conferidos contra os arquivos oficiais do Arduino-ESP32 4.0.0, em 10 combinações de opções, sem erros nem avisos (não é uma compilação completa). A página real foi usada no Chrome com uma placa simulada: login, efeitos, cor, brilho, potência, conexão a uma rede, reinício da placa, troca de senha, dois aparelhos, quantidade de LEDs e microfone. Todos os efeitos rodaram com 1 a 512 LEDs. Nada disso substitui a placa.
+**No computador**: os tipos e as chamadas do código da revisão foram conferidos contra os arquivos oficiais do Arduino-ESP32 4.0.0, em 12 combinações de opções, sem erros nem avisos (não é uma compilação completa). A página real foi usada no Chrome com uma placa simulada: login, efeitos, cor, brilho, potência, conexão a uma rede, reinício da placa, troca de senha, dois aparelhos, quantidade de LEDs e microfone. Todos os efeitos rodaram com 1 a 512 LEDs. Nada disso substitui a placa.
 
 **Ainda falta medir em placa**: o tempo e a memória com fitas muito longas, trocas seguidas da quantidade de LEDs e o ganho de CPU da revisão.
 
@@ -510,13 +512,15 @@ O arquivo `LICENSE` contém o texto completo da GNU GPL v3.
 - Efeito **Giroflex da polícia**, igual ao do [led_ble_control](https://github.com/IgorIsaiasBanlian/led_ble_control). Os efeitos de música passaram para os números 12 a 18.
 - Ao falhar uma conexão, a página diz quando a senha do Wi-Fi provavelmente está errada, em vez de "tempo esgotado".
 - A página só é enviada de novo ao navegador quando muda.
+- Com a fita parada, o último quadro é reenviado a cada segundo.
 
 **Corrigido no firmware**
 
 - "Esquecer a rede salva" apagava também a potência do Wi-Fi.
 - Um erro na atualização pela rede deixava a fita vermelha quando ela estava desligada.
 - O Scanner começava com um clarão. Agora todo efeito parte do início.
-- O Meteoro ficava mais lento em fitas longas, em velocidade alta.
+- O Meteoro, os Fogos de artifício e as Ondas na batida ficavam mais lentos em fitas longas, em velocidade alta.
+- O Giroflex perdia piscadas em velocidade alta com mais de 512 LEDs (`MAX_LEDS` aumentado).
 - Conexões que nunca faziam login podiam ocupar todas as vagas da placa.
 
 **Corrigido na página**

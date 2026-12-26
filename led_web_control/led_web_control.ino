@@ -257,26 +257,28 @@
 #endif
 
 // Giroflex da polícia (efeito 11)
-// POLICE_CYCLE: passos de fase de um ciclo completo (vermelho + azul). Maior = mais lento. O slider de velocidade também muda o
-//   ritmo: com 50, o ciclo dura ~8 s no slider 1, ~1,7 s no 50 e ~0,33 s no 100. Precisa dividir 12800 sem resto (25, 32, 40,
-//   50, 64, 80, 100...), senão o ritmo daria um pequeno salto de tempos em tempos.
-// POLICE_FLASHES: piscadas de cada lado, por ciclo.
+// POLICE_CYCLE: passos de um ciclo completo (vermelho + azul), a partir de 10. Maior = mais lento. O slider de velocidade também
+//   muda o ritmo: com 50, o ciclo dura ~8 s no slider 1, ~1,7 s no 50 e ~0,33 s no 100.
+// POLICE_FLASHES: piscadas de cada lado, por ciclo (1 a 8).
 #ifndef POLICE_CYCLE
 #define POLICE_CYCLE     50
 #endif
 #ifndef POLICE_FLASHES
 #define POLICE_FLASHES   3
 #endif
-#if (POLICE_CYCLE < 10) || (12800 % POLICE_CYCLE != 0)
-  #error "POLICE_CYCLE deve ser um inteiro a partir de 10 que divida 12800 sem resto (ex.: 25, 40, 50, 64, 80 ou 100)."
-#endif
-#if (POLICE_FLASHES < 1) || (POLICE_FLASHES > 8)
-  #error "POLICE_FLASHES deve ficar entre 1 e 8."
-#endif
+static_assert(POLICE_CYCLE >= 10, "POLICE_CYCLE deve ser 10 ou mais.");
+static_assert(POLICE_FLASHES >= 1 && POLICE_FLASHES <= 8, "POLICE_FLASHES deve ficar entre 1 e 8.");
 
 // Taxa de atualização dos efeitos animados (ms por quadro).
 // Em fitas longas o intervalo aumenta sozinho: o envio leva ~30 µs por LED (veja gFrameUs).
 #define FRAME_MS         10
+
+// Com a fita parada (cor fixa ou apagada) nada muda, então nada precisaria ser enviado. Mesmo assim o último quadro é reenviado
+// neste intervalo (ms): a fita volta sozinha se a fonte dela for ligada depois da placa, e um ruído que troque a cor de algum
+// LED dura no máximo isso. 0 = não reenviar.
+#ifndef IDLE_REFRESH_MS
+#define IDLE_REFRESH_MS  1000
+#endif
 
 // Curva de gama do slider de brilho. O olho não percebe luz de forma linear: sem isso, metade
 // do curso do slider parece "tudo igual". Com 2.2 cada passo do slider parece o mesmo aumento.
@@ -426,8 +428,8 @@ float         lvl = 0, peak = 0;          // nível suavizado e marcador de pico
 float         bandSm[NUM_BANDS];          // bandas suavizadas
 unsigned long peakHold = 0;
 
-// 12800 é divisível por 100 (Respirar), por 128 (Arco-íris) e por POLICE_CYCLE (Giroflex). Nos efeitos que andam pela fita a
-// fase é multiplicada por numLeds/32, e 12800·N/32 = 400·N é múltiplo de N e de 2N: a fase pode "dar a volta" sem saltos visíveis
+// 12800 é divisível por 100 (Respirar) e por 128 (Arco-íris). Nos efeitos que andam pela fita a fase é multiplicada por
+// numLeds/32, e 12800·N/32 = 400·N é múltiplo de N e de 2N: a fase pode "dar a volta" sem saltos visíveis
 // em qualquer quantidade de LEDs.
 const float PHASE_WRAP = 12800.0f;
 
@@ -2517,10 +2519,11 @@ static void putPx(int i, uint8_t r, uint8_t g, uint8_t b) {
   strip->setPixelColor(i, ditherCh(i, 0, r), ditherCh(i, 1, g), ditherCh(i, 2, b));
 }
 
-// "Tempo da animação": o slider de velocidade acelera/desacelera as simulações físicas
+// "Tempo da animação": o slider de velocidade acelera/desacelera as simulações físicas. O limite evita saltos depois de um quadro
+// atrasado; 0,12 ainda deixa passar a velocidade máxima com 512 LEDs (quadro de 23,5 ms x 5 = 0,117).
 static float simDt() {
   float d = gDt * (stepRate() / 30.0f);
-  return d > 0.06f ? 0.06f : d;
+  return d > 0.12f ? 0.12f : d;
 }
 static inline uint8_t clamp8(float v) { return v <= 0.0f ? 0 : (v >= 255.0f ? 255 : (uint8_t)v); }
 
@@ -2562,6 +2565,7 @@ static Spark   sparks[MAX_SPARKS];             // fogos de artifício
 static bool    rkOn = false;
 static float   rkPos = 0, rkVel = 0, rkWait = 0.3f, flashPos = 0, flashAmt = 0;
 static float   sunT = 0;                       // nascer do sol (0..1)
+static float   polPos = 0;                     // giroflex: posição dentro do ciclo
 static float   gfHue = 0;                      // VU por frequência
 struct Pulse { float r, amp; uint16_t hue; bool on; };
 static Pulse   pulses[MAX_PULSES];             // ondas na batida
@@ -2577,7 +2581,7 @@ static void resetEffects() {
   memset(tw, 0, sizeof(tw));
   memset(sparks, 0, sizeof(sparks));
   rkOn = false; rkWait = 0.3f; flashAmt = 0;
-  sunT = 0; gfHue = 0;
+  sunT = 0; gfHue = 0; polPos = 0;
   memset(pulses, 0, sizeof(pulses));
   beatNew = false;
 }
@@ -2847,30 +2851,22 @@ static void fxSunrise() {
 //   - 1 LED: ele alterna entre vermelho e azul;
 //   - 2 ou mais: o 1º lado é o vermelho (início da fita) e o 2º é o azul (fim); com quantidade ímpar, o LED do meio
 //     acompanha a cor que estiver piscando, para a fita ficar simétrica.
-// O ciclo completo (vermelho + azul) dura POLICE_CYCLE passos de fase, número que divide PHASE_WRAP (sem salto ao dar a volta).
-// Em fita longa os quadros são mais espaçados (gFrameUs): cada piscada e cada pausa duram ao menos ~1,2 quadro, senão
-// uma piscada rápida cairia entre dois quadros e não apareceria.
+// Tem contador próprio (polPos), que nunca avança mais de meia piscada por quadro. Numa fita muito longa, com quadros bem
+// espaçados, o ritmo fica mais lento, mas nenhuma piscada cai entre dois quadros e some.
 static void fxPolice() {
-  const float cycle = (float)POLICE_CYCLE;
-  const float half  = cycle / 2.0f;
-  const float sub   = half / POLICE_FLASHES;                    // duração de uma piscada + a pausa depois dela
-  float p = fmodf(phase, cycle);
-  bool  redTurn = p < half;
-  float f = fmodf(redTurn ? p : p - half, sub) / sub;           // 0..1 dentro da piscada atual
-  float framePhase = stepRate() * (gFrameUs / 1000000.0f);      // passos de fase que passam entre dois quadros
-  float minFrac = 1.2f * framePhase / sub;                      // fração mínima para durar ~1,2 quadro
-  float onFrac  = 0.5f;
-  if (onFrac < minFrac)        onFrac = minFrac;                // piscada nunca mais curta que um quadro
-  if (onFrac > 1.0f - minFrac) onFrac = 1.0f - minFrac;         // a pausa também não
-  if (onFrac < 0.2f)           onFrac = 0.2f;
-  if (onFrac > 0.8f)           onFrac = 0.8f;
-  bool on = f < onFrac;
+  const float half  = POLICE_CYCLE / 2.0f;
+  const float flash = half / POLICE_FLASHES;                    // uma piscada + a pausa depois dela
+  float adv = stepRate() * gDt;
+  if (adv > flash * 0.49f) adv = flash * 0.49f;
+  polPos = fmodf(polPos + adv, (float)POLICE_CYCLE);
+  bool red = polPos < half;                                     // de quem é a vez
+  bool on  = fmodf(red ? polPos : polPos - half, flash) < flash * 0.5f;
   int  side = numLeds / 2;                                      // LEDs de cada lado (0 com 1 LED)
+  int  from = red ? 0 : side;                                   // o LED do meio (quantidade ímpar) entra nos dois lados
+  int  to   = red ? numLeds - side : numLeds;
   for (int i = 0; i < numLeds; i++) {
-    if (!on)                       putPx(i, 0, 0, 0);
-    else if (i < side)             putPx(i, redTurn ? 255 : 0, 0, 0);
-    else if (i >= numLeds - side)  putPx(i, 0, 0, redTurn ? 0 : 255);
-    else                           putPx(i, redTurn ? 255 : 0, 0, redTurn ? 0 : 255);   // LED do meio (quantidade ímpar)
+    bool lit = on && i >= from && i < to;
+    putPx(i, (lit && red) ? 255 : 0, 0, (lit && !red) ? 255 : 0);
   }
 }
 
@@ -3626,12 +3622,14 @@ void loop() {
 #endif
 
   unsigned long nowUs = micros();
+  static unsigned long lastShowUs = 0;      // último envio à fita feito aqui (veja IDLE_REFRESH_MS)
 
   if (!st.on) {
     if (!wasOff) {
       strip->clear();
       strip->show();
       wasOff = true;
+      lastShowUs = nowUs;
     }
     lastFrameUs = nowUs;
   } else {
@@ -3670,11 +3668,23 @@ void loop() {
       uint32_t t0 = micros();
 #endif
       renderEffect(whole, wholeS);
+      lastShowUs = nowUs;
 #if DEBUG_TELEMETRY
       frameCostUs += ((float)(micros() - t0) - frameCostUs) * 0.1f;   // média móvel do custo do quadro
 #endif
     }
   }
+
+#if IDLE_REFRESH_MS > 0
+  // Fita parada: reenvia o último quadro como está. É só show(), sem redesenhar: refazer a conta do dithering poderia fazer a cor
+  // oscilar um nível a cada reenvio.
+  if (nowUs - lastShowUs >= IDLE_REFRESH_MS * 1000UL) {
+    strip->show();
+    lastShowUs = nowUs;
+  }
+#else
+  (void)lastShowUs;
+#endif
 
   // Salva na memória flash 0,6 s após a última alteração (sem desgastar: só grava quando você solta o slider)
   if (dirty && millis() - lastChange > 600) {
