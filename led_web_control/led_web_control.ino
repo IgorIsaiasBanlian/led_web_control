@@ -52,7 +52,7 @@
   usar um botão externo, troque BUTTON_PIN na seção CONFIGURAÇÕES. O botão RST não pode ser usado:
   ele só reinicia o chip. Não segure o BOOT ao ligar/reiniciar a placa (entraria no modo de gravação).
 
-  PRODUÇÃO x DEBUG: DEBUG_TELEMETRY (na seção CONFIGURAÇÕES) liga/desliga TODA a telemetria,
+  PRODUÇÃO x DEBUG: DEBUG_TELEMETRY (logo abaixo deste texto) liga/desliga TODA a telemetria,
   os dados de debug na página e os logs do Serial. Padrão = 0 (produção).
 
   Atualização pela rede (OTA), depois da 1ª gravação:
@@ -157,7 +157,7 @@
 //   Botão externo: ligue um lado do botão ao GPIO escolhido e o outro lado ao GND (sem resistor: usa-se
 //   o resistor interno). Pinos recomendados: 4, 5, 6, 7, 10 (e 0 ou 1 se não forem a fita ou a antena). O GPIO3 também
 //   serve, menos na LILYGO T8-C3: lá ele tem o LED verde da placa, que o resistor interno do botão deixaria aceso fraco.
-//   Evite: 2 e 8 (pinos de inicialização), 12 a 17 (memória flash do chip) e 18/19 (porta USB).
+//   Evite: 2 e 8 (pinos de inicialização). Não dá para usar: 11 a 17 (memória flash do chip) e 18/19 (porta USB).
 //   Os pinos 20 e 21 funcionam, desde que "USB CDC On Boot" esteja ativado na Arduino IDE.
 // BUTTON_ACTIVE_LOW: 1 = o botão liga o pino ao GND ao ser apertado (o normal); 0 = liga ao 3,3 V.
 // BUTTON_DEBOUNCE_MS: tempo em que o sinal precisa ficar estável para valer (filtra o "tremido" do botão).
@@ -178,8 +178,8 @@
   #if (BUTTON_PIN < 0) || (BUTTON_PIN > 21)
     #error "BUTTON_PIN invalido: o ESP32-C3 tem GPIO de 0 a 21."
   #endif
-  #if (BUTTON_PIN >= 12) && (BUTTON_PIN <= 17)
-    #error "BUTTON_PIN de 12 a 17 e a memoria flash do chip: escolha outro pino."
+  #if (BUTTON_PIN >= 11) && (BUTTON_PIN <= 17)
+    #error "BUTTON_PIN de 11 a 17 e da memoria flash do chip: escolha outro pino."
   #endif
   #if (BUTTON_PIN == 18) || (BUTTON_PIN == 19)
     #error "BUTTON_PIN 18 e 19 e a porta USB do chip: escolha outro pino."
@@ -193,7 +193,7 @@
 #endif
 // Quantidade de LEDs: é escolhida NA PÁGINA (cartão "Fita de LEDs") e fica salva. Aqui ficam só os limites do programa.
 #ifndef MAX_LEDS
-#define MAX_LEDS         512   // MÁXIMO aceito (define o tamanho das variáveis). Cada LED usa ~130 bytes de RAM: ~30 do programa + ~100 da biblioteca NeoPixel no ESP32
+#define MAX_LEDS         512   // MÁXIMO aceito (define o tamanho das variáveis). Cada LED usa ~125 bytes de RAM: ~25 do programa + ~100 da biblioteca NeoPixel no ESP32
 #endif
 #ifndef DEFAULT_LEDS
 #define DEFAULT_LEDS     32    // valor da 1ª vez, antes de você escolher na página
@@ -245,6 +245,32 @@
 #endif
 #if (RAINBOW_REVERSE_COLORS != 0) && (RAINBOW_REVERSE_COLORS != 1)
   #error "RAINBOW_REVERSE_COLORS deve ser 0 ou 1."
+#endif
+
+// Fogo (efeito 6)
+#ifndef FIRE_COOLING
+#define FIRE_COOLING     90    // quanto o fogo esfria (maior = chama mais baixa)
+#endif
+#ifndef FIRE_SPARKING
+#define FIRE_SPARKING    200   // chance de nascer uma faísca nova (0-255)
+#endif
+
+// Giroflex da polícia (efeito 11)
+// POLICE_CYCLE: passos de fase de um ciclo completo (vermelho + azul). Maior = mais lento. O slider de velocidade também muda o
+//   ritmo: com 50, o ciclo dura ~8 s no slider 1, ~1,7 s no 50 e ~0,33 s no 100. Precisa dividir 12800 sem resto (25, 32, 40,
+//   50, 64, 80, 100...), senão o ritmo daria um pequeno salto de tempos em tempos.
+// POLICE_FLASHES: piscadas de cada lado, por ciclo.
+#ifndef POLICE_CYCLE
+#define POLICE_CYCLE     50
+#endif
+#ifndef POLICE_FLASHES
+#define POLICE_FLASHES   3
+#endif
+#if (POLICE_CYCLE < 10) || (12800 % POLICE_CYCLE != 0)
+  #error "POLICE_CYCLE deve ser um inteiro a partir de 10 que divida 12800 sem resto (ex.: 25, 40, 50, 64, 80 ou 100)."
+#endif
+#if (POLICE_FLASHES < 1) || (POLICE_FLASHES > 8)
+  #error "POLICE_FLASHES deve ficar entre 1 e 8."
 #endif
 
 // Taxa de atualização dos efeitos animados (ms por quadro).
@@ -378,15 +404,19 @@ struct State {
 
 // Numeração dos efeitos (precisa bater com a lista da página):
 //   0 Cor sólida, 1 Arco-íris, 2 Respirar, 3 Perseguir, 4 Cintilar, 5 Varredura,
-//   6 Fogo, 7 Meteoro, 8 Scanner, 9 Fogos de artifício, 10 Nascer do sol
-//   --- a partir do 11 os efeitos reagem ao áudio (precisam da página capturando som) ---
-//   11 VU (barra), 12 Espectro, 13 Pulso (graves), 14 VU do centro, 15 VU por frequência,
-//   16 Ondas na batida, 17 Cor pelo som
-#define FIRST_AUDIO_MODE   11
-#define MODE_BEAT_RIPPLES  16
-const uint8_t NUM_MODES = 18;
+//   6 Fogo, 7 Meteoro, 8 Scanner, 9 Fogos de artifício, 10 Nascer do sol, 11 Giroflex da polícia
+//   --- a partir do 12 os efeitos reagem ao áudio (precisam da página capturando som) ---
+//   12 VU (barra), 13 Espectro, 14 Pulso (graves), 15 VU do centro, 16 VU por frequência,
+//   17 Ondas na batida, 18 Cor pelo som
+#define FIRST_AUDIO_MODE   12
+#define MODE_BEAT_RIPPLES  17
+const uint8_t NUM_MODES = 19;
+// Versão da numeração acima, gravada junto com o efeito. Aumente quando inserir um efeito no meio da lista e trate o caso em
+// loadState(): sem isso, o número salvo por um firmware antigo passaria a apontar para outro efeito.
+//   1 = sem o Giroflex (o 11 era o VU em barra); 2 = numeração atual.
+#define FX_NUMBERING       2
 
-// ----- Áudio (modos 11 a 17): dados enviados pela página via WebSocket -----
+// ----- Áudio (modos 12 a 18): dados enviados pela página via WebSocket -----
 #define NUM_BANDS 16
 uint8_t       audioT = 0;                 // nível geral recebido (0-255)
 uint8_t       bandsT[NUM_BANDS];          // bandas de frequência recebidas (0-255)
@@ -395,8 +425,8 @@ float         lvl = 0, peak = 0;          // nível suavizado e marcador de pico
 float         bandSm[NUM_BANDS];          // bandas suavizadas
 unsigned long peakHold = 0;
 
-// 12800 é divisível por 100 (Respirar) e por 128 (Arco-íris). Nos efeitos que andam pela fita a fase é multiplicada
-// por numLeds/32, e 12800·N/32 = 400·N é múltiplo de N e de 2N: a fase pode "dar a volta" sem saltos visíveis
+// 12800 é divisível por 100 (Respirar), por 128 (Arco-íris) e por POLICE_CYCLE (Giroflex). Nos efeitos que andam pela fita a
+// fase é multiplicada por numLeds/32, e 12800·N/32 = 400·N é múltiplo de N e de 2N: a fase pode "dar a volta" sem saltos visíveis
 // em qualquer quantidade de LEDs.
 const float PHASE_WRAP = 12800.0f;
 
@@ -587,8 +617,11 @@ uint8_t  authFails  = 0;
 uint32_t lockUntil  = 0;
 bool     lockActive = false;
 
+// WebSocket: cada conexão tem WS_AUTH_TIMEOUT_MS para mandar o token. Sem esse prazo, conexões abertas e nunca autenticadas
+// ocupariam as poucas vagas do servidor (WEBSOCKETS_SERVER_CLIENT_MAX) e impediriam a página de conectar.
+#define WS_AUTH_TIMEOUT_MS 5000UL
 bool     wsAuthed[WEBSOCKETS_SERVER_CLIENT_MAX];
-uint32_t wsConnAt[WEBSOCKETS_SERVER_CLIENT_MAX];
+uint32_t wsConnAt[WEBSOCKETS_SERVER_CLIENT_MAX];     // quando conectou; 0 = já autenticada ou vaga livre
 
 enum { AUTH_OK = 0, AUTH_BAD_NONCE = 1, AUTH_BAD_CREDS = 2, AUTH_LOCKED = 3, AUTH_BAD_PARAMS = 4 };
 
@@ -729,11 +762,12 @@ static bool nonceConsume(const char* n) {
   return ok;
 }
 
-static bool checkProof(const char* nonce, const char* respHex) {
+// Confere HMAC-SHA256(chave do login, msg) contra a resposta em hexadecimal. No login, msg é o próprio nonce.
+static bool checkProof(const char* msg, const char* respHex) {
   uint8_t key[32];
   if (!fromHex(authKeyHex, key, 32)) return false;
   uint8_t mac[32];
-  hmacSha256(key, 32, (const uint8_t*)nonce, strlen(nonce), mac);
+  hmacSha256(key, 32, (const uint8_t*)msg, strlen(msg), mac);
   char hex[65];
   toHex(mac, 32, hex);
   return constEq(hex, respHex);
@@ -774,18 +808,27 @@ static bool validUserName(const char* u) {
   return true;
 }
 
-// Troca usuário/senha. Exige a prova da senha ATUAL (nonce + HMAC), mesmo com a sessão já aberta.
+// Troca usuário/senha. Exige a prova da senha ATUAL, mesmo com a sessão já aberta. A chave nova vale tanto quanto a senha (quem a
+// tiver consegue entrar), então ela vai CIFRADA com a chave atual, e a prova cobre todos os campos (ninguém os altera no caminho):
+//   c = chaveNova XOR HMAC(K, "key-enc|" + nonce)
+//   r = HMAC(K, "passwd|" + nonce + "|" + usuárioNovo + "|" + saltNovo + "|" + c)
 int authChangePassword(const char* curTok, const char* n, const char* r,
-                       const char* nu, const char* ns, const char* nk, uint32_t& wait) {
+                       const char* nu, const char* ns, const char* c, uint32_t& wait) {
   if (isLocked(wait)) return AUTH_LOCKED;
   if (!nonceConsume(n)) return AUTH_BAD_NONCE;
-  if (!checkProof(n, r)) { registerFail(); isLocked(wait); return AUTH_BAD_CREDS; }
-  uint8_t tmp[32];
-  if (!validUserName(nu) || !fromHex(ns, tmp, 16) || !fromHex(nk, tmp, 32)) return AUTH_BAD_PARAMS;
+  uint8_t key[32];
+  if (!fromHex(authKeyHex, key, 32)) return AUTH_BAD_PARAMS;
+  String m = String("passwd|") + n + "|" + nu + "|" + ns + "|" + c;
+  if (!checkProof(m.c_str(), r)) { registerFail(); isLocked(wait); return AUTH_BAD_CREDS; }
+  uint8_t salt[16], enc[32], ks[32], nk[32];
+  if (!validUserName(nu) || !fromHex(ns, salt, 16) || !fromHex(c, enc, 32)) return AUTH_BAD_PARAMS;
+  m = String("key-enc|") + n;
+  hmacSha256(key, 32, (const uint8_t*)m.c_str(), m.length(), ks);
+  for (int i = 0; i < 32; i++) nk[i] = enc[i] ^ ks[i];
   authFails = 0;
   authUser = nu;
   strncpy(authSalt, ns, 32);   authSalt[32] = 0;
-  strncpy(authKeyHex, nk, 64); authKeyHex[64] = 0;
+  toHex(nk, 32, authKeyHex);
   authSave();
   sessionsKeepOnly(curTok);    // encerra todas as outras sessões
   return AUTH_OK;
@@ -932,6 +975,7 @@ uint8_t  wfState = WF_IDLE;
 uint8_t  wfFailCode = 0;                // 1 = rede não encontrada, 2 = não autenticou (senha?), 3 = tempo esgotado
 String   wfPendSsid, wfPendPass;
 uint32_t wfStartMs = 0;
+volatile uint8_t wfLastReason = 0;      // motivo da última desconexão informado pelo Wi-Fi (0 = nenhum desde o início da tentativa)
 uint8_t  wfScanState = 0;               // 0 = parada, 1 = procurando, 2 = pronta
 uint32_t wfScanStartMs = 0;
 String   wfScanJson;
@@ -960,7 +1004,8 @@ static void wifiSaveNvs() {
 }
 static void wifiClearNvs() {
   wifiPrefs.begin("ledwifi", false);
-  wifiPrefs.clear();
+  wifiPrefs.remove("ssid");            // só a rede: a potência do Wi-Fi fica no mesmo espaço e não pode ser apagada junto
+  wifiPrefs.remove("pass");
   wifiPrefs.end();
 }
 static bool wifiHasSta() { return wfHasSaved || strlen(STA_SSID) > 0; }
@@ -994,6 +1039,7 @@ static bool wifiStartConnect(const String& ssid, const String& pass) {
   wfFailCode = 0;
   wfStartMs = millis();
   WiFi.disconnect(false);              // false = mantém o Wi-Fi próprio da placa (modo AP) ligado
+  wfLastReason = 0;
   wifiDhcp();
   wifiBegin(ssid, pass);
   return true;
@@ -1065,6 +1111,13 @@ static void wifiBuildScanJson(int n) {
   wfScanJson = j;
 }
 
+// Com a senha errada, o roteador costuma só parar de responder no meio da autenticação, e o status do ESP32 não diz "senha errada".
+// O motivo da desconexão diz: assim a página mostra a mensagem certa em vez de "tempo esgotado".
+static bool wifiAuthReason(uint8_t r) {
+  return r == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT || r == WIFI_REASON_HANDSHAKE_TIMEOUT ||
+         r == WIFI_REASON_AUTH_FAIL || r == WIFI_REASON_AUTH_EXPIRE;
+}
+
 static void wifiFail(uint8_t code) {
   wfFailCode = code;
   wfState = WF_FAIL;
@@ -1090,7 +1143,9 @@ static void wifiTick() {
   if (wfState != WF_CONNECTING) return;
   wl_status_t st = WiFi.status();
   uint32_t el = now - wfStartMs;
-  if (st == WL_CONNECTED) {            // deu certo: só agora a rede é gravada
+  // Confere também o NOME: se a rede anterior demorar a soltar, o status ainda seria "conectado" (a ela), e a rede nova seria
+  // gravada sem ter sido testada.
+  if (st == WL_CONNECTED && WiFi.SSID() == wfPendSsid) {      // deu certo: só agora a rede é gravada
     wfSavedSsid = wfPendSsid;
     wfSavedPass = wfPendPass;
     wfHasSaved = true;
@@ -1098,7 +1153,7 @@ static void wifiTick() {
     wfState = WF_OK;
     wpApply();
   } else if (el > WF_TIMEOUT_MS) {
-    wifiFail(3);
+    wifiFail(wifiAuthReason(wfLastReason) ? 2 : 3);
   } else if (el > WF_MIN_FAIL_MS && st == WL_NO_SSID_AVAIL) {
     wifiFail(1);
   } else if (el > WF_MIN_FAIL_MS && st == WL_CONNECT_FAILED) {
@@ -1587,10 +1642,10 @@ function randHex(n){ const a = new Uint8Array(n); crypto.getRandomValues(a); ret
 
 // A ordem precisa bater com a numeração do firmware (veja NUM_MODES no .ino)
 const fxNames  = ["Cor sólida","Arco-íris","Respirar","Perseguir","Cintilar","Varredura",
-                  "Fogo","Meteoro","Scanner","Fogos de artifício","Nascer do sol"];
+                  "Fogo","Meteoro","Scanner","Fogos de artifício","Nascer do sol","Giroflex da polícia"];
 const audNames = ["VU (barra)","Espectro","Pulso (graves)","VU do centro","VU por frequência",
                   "Ondas na batida","Cor pelo som"];
-const FIRST_AUDIO = fxNames.length;      // 11: a partir daqui os efeitos reagem ao áudio
+const FIRST_AUDIO = fxNames.length;      // 12: a partir daqui os efeitos reagem ao áudio
 const modes = fxNames.concat(audNames);
 // Cores primárias RGB (vermelho, verde, azul), secundárias CMY (ciano, magenta, amarelo) e branco
 const presets = ["#ff0000","#00ff00","#0000ff","#00ffff","#ff00ff","#ffff00","#ffffff"];
@@ -1598,7 +1653,7 @@ let st = {on:1,r:255,g:0,b:120,br:60,mode:0,sp:50,n:32,nmax:512};
 let nDirty = false;                      // true enquanto você está digitando a quantidade de LEDs
 let nredShown = false;                   // true depois de avisar que o boot reduziu a quantidade de LEDs
 let pinDirty = false, pinKey = "";       // pino: true enquanto você escolhe na lista; pinKey = lista de pinos já exibida
-let ws = null, pend = {}, lastSend = 0, tm = null, lastUser = 0, gotFirst = false;
+let ws = null, pend = {}, lastSend = 0, tm = null, lastUser = 0, gotFirst = false, wsTimer = null, syncTimer = null;
 
 function hex(r,g,b){return "#"+[r,g,b].map(v=>v.toString(16).padStart(2,"0")).join("");}
 function rgb(h){return {r:parseInt(h.substr(1,2),16),g:parseInt(h.substr(3,2),16),b:parseInt(h.substr(5,2),16)};}
@@ -1672,11 +1727,31 @@ function tx(q){
   if(wait <= 0) flush(); else if(!tm) tm = setTimeout(flush, wait);
 }
 
+// Enquanto você mexe num controle, o estado que chega da placa é ignorado (o slider pularia na sua mão). Como ele pode trazer
+// uma mudança feita em outro aparelho ou no botão físico, a página pede o estado atual assim que você para de mexer.
+function syncLater(){
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(async ()=>{
+    if(!auth) return;
+    if(Date.now() - lastUser <= 300){ syncLater(); return; }
+    const asked = Date.now();
+    try{
+      const r = await api("/state");
+      if(!r.ok) return;
+      const j = await r.json();
+      if(lastUser > asked){ syncLater(); return; }      // você mexeu de novo enquanto a resposta vinha
+      st = j; render();
+    }catch(e){}
+  }, 350);
+}
+
 function connect(){
+  clearTimeout(wsTimer);                   // nunca deixa duas conexões abertas ao mesmo tempo
   if(!auth) return;
+  dropWs();
   ws = new WebSocket("ws://" + location.hostname + ":81/");
   ws.onopen = ()=>{ $("conn").textContent = "Conectado"; gotFirst = false; ws.send("auth=" + auth.tok); };
-  ws.onclose = ()=>{ $("conn").textContent = "Reconectando..."; setTimeout(()=>{ if(auth) connect(); }, 1000); };
+  ws.onclose = ()=>{ $("conn").textContent = "Reconectando..."; clearTimeout(wsTimer); wsTimer = setTimeout(connect, 1000); };
   ws.onerror = ()=>{ try{ws.close();}catch(e){} };
   ws.onmessage = e=>{
     try{
@@ -1691,7 +1766,7 @@ function connect(){
         flush();
       }else if(Date.now() - lastUser > 300){
         st = j; render();
-      }
+      }else syncLater();
     }catch(err){}
   };
 }
@@ -1716,6 +1791,7 @@ $("pwr").onclick = ()=>{ st.on = st.on ? 0 : 1; render(); tx({on:st.on}); };
 $("color").oninput = e=>{
   const v = rgb(e.target.value);
   st.r=v.r; st.g=v.g; st.b=v.b; st.on=1;
+  render();                                // escolher uma cor liga a fita: o botão "Ligado" precisa acompanhar
   tx({r:v.r,g:v.g,b:v.b,on:1});
 };
 $("br").oninput = e=>{ st.br=+e.target.value; $("brv").textContent=st.br+"%"; tx({br:st.br}); };
@@ -1759,7 +1835,7 @@ $("bN").onclick = async () => {
 
 // ---------------------------- Áudio / VU ----------------------------
 const NB = 16;
-let actx = null, an = null, astream = null, wk = null, wlock = null;
+let actx = null, an = null, astream = null, wk = null, wlock = null, audioTry = 0;
 let tBuf = null, fBuf = null, edges = [], sens = 50;
 let nf = -62, gateOpen = false, lvPeak = -30, bPeak = -45, lastT = 0, lastInfo = 0, abase = "";
 
@@ -1864,6 +1940,7 @@ R"rawliteral(  if(st.mode >= FIRST_AUDIO && ws && ws.readyState === 1 && ws.buff
 }
 
 function stopAudio(){
+  audioTry++;                              // cancela uma captura que ainda esteja esperando a permissão
   if(wk){ wk.terminate(); wk = null; }
   if(wlock){ wlock.release().catch(()=>{}); wlock = null; }
   if(astream){ astream.getTracks().forEach(t => t.stop()); astream = null; }
@@ -1880,6 +1957,7 @@ async function startAudio(kind){
     return;
   }
   stopAudio();
+  const mine = audioTry;
   amsg("");
   const raw = {echoCancellation:false, noiseSuppression:false, autoGainControl:false};
   try{
@@ -1895,6 +1973,7 @@ async function startAudio(kind){
     }else{
       s = await navigator.mediaDevices.getUserMedia({audio:raw});
     }
+    if(mine !== audioTry){ s.getTracks().forEach(t => t.stop()); return; }   // você tocou em outro botão nesse meio-tempo
     astream = s;
     s.getAudioTracks()[0].onended = stopAudio;
 
@@ -1912,7 +1991,9 @@ async function startAudio(kind){
 
     // Relógio num Worker: não é desacelerado quando a guia fica em segundo plano
     const blob = new Blob(["setInterval(function(){postMessage(0)},25)"], {type:"text/javascript"});
-    wk = new Worker(URL.createObjectURL(blob));
+    const url = URL.createObjectURL(blob);
+    wk = new Worker(url);
+    URL.revokeObjectURL(url);
     wk.onmessage = audioTick;
 
     abase = kind === "screen" ? "Capturando áudio" : "Microfone ativo";
@@ -1921,7 +2002,13 @@ async function startAudio(kind){
     try{ if(navigator.wakeLock) wlock = await navigator.wakeLock.request("screen"); }catch(e){}
     if(st.mode < FIRST_AUDIO){ st.mode = FIRST_AUDIO; st.on = 1; render(); tx({mode:FIRST_AUDIO, on:1}); }
   }catch(e){
-    amsg("Não foi possível iniciar o áudio: " + (e && e.name ? e.name : e));
+    if(mine !== audioTry) return;
+    stopAudio();
+    if(window.console) console.log("áudio:", e);
+    const n = e && e.name;
+    amsg(n === "NotAllowedError" || n === "SecurityError" ? "A permissão para usar o áudio foi negada. Permita o acesso nas configurações do navegador e tente de novo."
+       : n === "NotFoundError" ? "Nenhum microfone foi encontrado neste aparelho."
+       : "Não foi possível iniciar o áudio. Confira as permissões do navegador e tente de novo.");
   }
 }
 
@@ -1970,7 +2057,7 @@ function clearAuth(){
   auth = null;
   try{ localStorage.removeItem(AKEY); sessionStorage.removeItem(AKEY); }catch(e){}
 }
-function dropWs(){ if(ws){ ws.onclose = null; try{ ws.close(); }catch(e){} ws = null; } }
+function dropWs(){ clearTimeout(wsTimer); if(ws){ ws.onclose = null; try{ ws.close(); }catch(e){} ws = null; } }
 
 function showLogin(msg){
   stopAudio();
@@ -2027,14 +2114,18 @@ async function tryLogin(){
   $("lbtn").disabled = false;
 }
 
-// Renova a sessão (ex.: depois que a placa reiniciou) usando a chave guardada, sem pedir a senha
+// Renova a sessão (ex.: depois que a placa reiniciou) usando a chave guardada, sem pedir a senha.
+// Devolve "ok", "denied" (a placa recusou a chave: a senha mudou) ou "retry" (rede fora do ar, desafio vencido ou login bloqueado
+// por alguns segundos). Só "denied" apaga o login salvo: uma falha passageira não pode obrigar você a digitar a senha de novo.
 async function relogin(){
-  if(!auth || !auth.k) return false;
+  if(!auth || !auth.k) return "denied";
   try{
     const res = await challengeLogin(auth.u, () => fromHex(auth.k));
-    if(res.ok){ auth.tok = res.tok; saveAuth(); return true; }
+    if(!auth) return "denied";                                // você saiu da conta enquanto a resposta vinha
+    if(res.ok){ auth.tok = res.tok; saveAuth(); return "ok"; }
+    return (res.wait || res.err === "nonce") ? "retry" : "denied";
   }catch(e){}
-  return false;
+  return "retry";
 }
 
 async function enterApp(){
@@ -2044,8 +2135,10 @@ async function enterApp(){
   let r = null;
   try{ r = await api("/state"); }catch(e){}
   if(r && r.status === 401){
-    if(await relogin()){ try{ r = await api("/state"); }catch(e){ r = null; } }
-    else { clearAuth(); showLogin("Sessão expirada. Entre novamente."); return; }
+    const res = await relogin();
+    if(res === "ok"){ try{ r = await api("/state"); }catch(e){ r = null; } }
+    else if(res === "denied"){ clearAuth(); showLogin("Sessão expirada. Entre novamente."); return; }
+    // "retry": segue adiante; o WebSocket continua tentando até a placa responder
   }
   if(r && r.ok){
     st = await r.json();
@@ -2054,14 +2147,16 @@ async function enterApp(){
   }
   refreshNet();
   clearInterval(netTimer);
-  netTimer = setInterval(refreshNet, 30000);
+  netTimer = setInterval(() => { if(!document.hidden) refreshNet(); }, 30000);
   connect();
 }
 
 async function authLost(){
   dropWs();
-  if(await relogin()) connect();
-  else { clearAuth(); showLogin("Sessão expirada. Entre novamente."); }
+  const res = await relogin();
+  if(res === "ok") connect();
+  else if(res === "denied"){ clearAuth(); showLogin("Sessão expirada. Entre novamente."); }
+  else { $("conn").textContent = "Reconectando..."; wsTimer = setTimeout(connect, 3000); }
 }
 
 $("lbtn").onclick = tryLogin;
@@ -2086,10 +2181,14 @@ $("bPw").onclick = async ()=>{
     const r = await fetch("/api/challenge", {cache:"no-store"});
     if(r.status === 429){ msg("Muitas tentativas. Aguarde um pouco."); return; }
     const c = await r.json();
-    const proof = toHex(hmacSha256(deriveKey(c.salt, auth.u, p0), enc.encode(c.nonce)));
+    const kCur = deriveKey(c.salt, auth.u, p0);
     const ns = randHex(16);
     const kNew = deriveKey(ns, nu, p1);
-    const body = new URLSearchParams({n:c.nonce, r:proof, nu:nu, ns:ns, nk:toHex(kNew)});
+    // a chave nova vai cifrada com a chave atual (veja authChangePassword no firmware)
+    const ks = hmacSha256(kCur, enc.encode("key-enc|" + c.nonce));
+    const ct = toHex(kNew.map((v, i) => v ^ ks[i]));
+    const proof = toHex(hmacSha256(kCur, enc.encode("passwd|" + c.nonce + "|" + nu + "|" + ns + "|" + ct)));
+    const body = new URLSearchParams({n:c.nonce, r:proof, nu:nu, ns:ns, c:ct});
     const r2 = await api("/api/passwd", {method:"POST", body:body});
     if(r2.ok){
       auth.u = nu; auth.k = toHex(kNew); saveAuth();
@@ -2105,6 +2204,7 @@ $("bPw").onclick = async ()=>{
 // ---------------------------- Wi-Fi: escolher uma rede e conectar ----------------------------
 const sleepMs = ms => new Promise(r => setTimeout(r, ms));
 let selHex = null, netTimer = null, apName = "", powBusy = false, powTimer = null;
+let powDirty = false;                    // true enquanto você escolhe uma potência na lista e ainda não tocou em "Testar"
 
 // Nome de rede = bytes quaisquer. Chega em hexadecimal e é mostrado SEMPRE como texto (textContent),
 // nunca como HTML: o nome de uma rede vizinha é conteúdo que qualquer pessoa pode escolher.
@@ -2144,7 +2244,7 @@ function updateNet(s){
   if(s.apn > 0 && s.apr) card += "\nSinal do seu aparelho, medido pela placa: " + s.apr + " dBm";
   if(s.txq){
     card += "\nPotência do Wi-Fi: " + (s.txq / 4).toString().replace(".", ",") + " dBm";
-    if(!powBusy) $("wfPow").value = String(s.txq);
+    if(!powBusy && !powDirty) $("wfPow").value = String(s.txq);
   }
   if(s.txauto) card += "\nA placa reduziu a potência sozinha por causa de quedas de tensão (reinício por brownout). Use uma fonte/cabo melhores ou ajuste abaixo.";
   $("netinfo").textContent = top;
@@ -2263,6 +2363,7 @@ $("bWfForget").onclick = async ()=>{
   op.value = String(o[0]); op.textContent = o[1];
   $("wfPow").appendChild(op);
 });
+$("wfPow").onchange = () => { powDirty = true; };
 $("bPow").onclick = async ()=>{
   const msg = t => { $("powMsg").textContent = t; };
   try{
@@ -2270,7 +2371,7 @@ $("bPow").onclick = async ()=>{
     if(!r.ok){ msg("A placa recusou esse valor."); return; }
     const j = await r.json();
     let left = j.sec;
-    powBusy = true;
+    powBusy = true; powDirty = false;
     $("bPowKeep").style.display = "block";
     clearInterval(powTimer);
     const tick = () => {
@@ -2304,7 +2405,7 @@ $("bInfo").onclick = async ()=>{
   out("Consultando...");
   try{
     let r = await api("/api/info");
-    if(r.status === 401){ if(await relogin()) r = await api("/api/info"); }
+    if(r.status === 401){ if(await relogin() === "ok") r = await api("/api/info"); }
     if(!r.ok){ out("Não foi possível obter as informações."); return; }
     const j = await r.json();
     const pctProg = j.sketchSpace ? Math.round(j.sketch / j.sketchSpace * 100) : 0;
@@ -2366,16 +2467,11 @@ void updateAudio(float dt) {
 
 // ===== FX_MODULE_BEGIN =====
 // ---------------------------- Efeitos ----------------------------
-// Fogo, Meteoro, Scanner, Fogos de artifício, Nascer do sol; VU do centro, VU por frequência, Ondas na batida, Cor pelo som.
+// Fogo, Meteoro, Scanner, Fogos de artifício, Nascer do sol, Giroflex da polícia; VU do centro, VU por frequência, Ondas na batida, Cor pelo som.
+// (Fogo e Giroflex têm opções na seção CONFIGURAÇÕES: FIRE_* e POLICE_*.)
 // A quantidade de LEDs (numLeds) é escolhida na página e pode mudar com a fita ligada. Tudo o que se MOVE ao longo da fita
 // é escalado por gLenScale = numLeds / 32 (32 = tamanho de referência): uma varredura leva o mesmo tempo numa fita curta
 // ou longa, e o tamanho de caudas, faíscas e ondas acompanha o comprimento.
-#ifndef FIRE_COOLING
-#define FIRE_COOLING   90      // quanto o fogo esfria (maior = chama mais baixa)
-#endif
-#ifndef FIRE_SPARKING
-#define FIRE_SPARKING  200     // chance de nascer uma faísca nova (0-255)
-#endif
 #define MAX_SPARKS     64
 #define MAX_PULSES     8
 
@@ -2426,7 +2522,19 @@ static float simDt() {
   return d > 0.06f ? 0.06f : d;
 }
 static inline uint8_t clamp8(float v) { return v <= 0.0f ? 0 : (v >= 255.0f ? 255 : (uint8_t)v); }
-static inline float   frand()         { return random(10000) / 10000.0f; }
+
+// Números aleatórios dos efeitos (xorshift32). O random() do Arduino-ESP32 lê o gerador de hardware e faz uma divisão a cada
+// chamada, e o Fogo e o Meteoro pedem milhares de números por quadro em fitas longas: aqui basta um gerador rápido. A semente vem
+// do hardware, no setup(). O login NÃO usa isto: ele continua com esp_fill_random().
+static uint32_t rndState = 2463534242UL;                // nunca pode ser zero
+static inline uint32_t rnd32() {
+  rndState ^= rndState << 13;
+  rndState ^= rndState >> 17;
+  rndState ^= rndState << 5;
+  return rndState;
+}
+static inline int   rndN(int n) { return (int)(((uint64_t)rnd32() * (uint32_t)n) >> 32); }   // 0 a n-1
+static inline float frand()     { return rndN(10000) / 10000.0f; }
 
 // Acumulador de cores (soma luz de várias partículas e distribui entre 2 LEDs vizinhos)
 static float acc[MAX_LEDS][3];
@@ -2461,6 +2569,8 @@ static uint8_t beatStr = 0;                    // preenchidos pelo handler do We
 static bool    beatNew = false;
 
 static void resetEffects() {
+  phase = twAcc = twAccS = 0;                  // todo efeito parte do início (senão o Scanner riscaria a fita até onde a fase parou)
+  ditherInit();                                // e a cor fixa não herda o arredondamento que o efeito anterior deixou em cada LED
   memset(heat, 0, sizeof(heat));  memset(met, 0, sizeof(met));   metPos = 0;
   memset(sc, 0, sizeof(sc));      scPrev = 0;
   memset(tw, 0, sizeof(tw));
@@ -2519,7 +2629,6 @@ static int ledsBuild(int wanted, size_t reusable = 0) {
   numLeds = n;
   ledsRecalc();
   resetEffects();
-  ditherInit();
   forceRender = true;
   return n;
 }
@@ -2572,13 +2681,13 @@ static void fxFire(int steps) {                  // steps = passos "espaciais": 
   if (zone > numLeds) zone = numLeds;
   for (int n = 0; n < steps; n++) {
     for (int i = 0; i < numLeds; i++) {
-      int cool = (int)random(0, coolMax);
+      int cool = rndN(coolMax);
       heat[i] = (heat[i] > cool) ? heat[i] - cool : 0;
     }
     for (int k = numLeds - 1; k >= 2; k--) heat[k] = (heat[k-1] + heat[k-2] + heat[k-2]) / 3;
-    if (random(256) < FIRE_SPARKING) {
-      int y = (int)random(zone);
-      int v = heat[y] + (int)random(160, 256);
+    if (rndN(256) < FIRE_SPARKING) {
+      int y = rndN(zone);
+      int v = heat[y] + 160 + rndN(96);
       heat[y] = v > 255 ? 255 : v;
     }
   }
@@ -2597,7 +2706,7 @@ static void fxMeteor(int steps) {                // steps = passos "espaciais": 
   int gap = 10 + (int)(10.0f * (gLenScale > 1.0f ? gLenScale : 1.0f));   // passos até a cauda sair da fita
   for (int n = 0; n < steps; n++) {
     for (int i = 0; i < numLeds; i++)
-      if (random(10) > 3) met[i] = (uint8_t)((met[i] * keep) >> 8);
+      if (rndN(10) > 3) met[i] = (uint8_t)((met[i] * keep) >> 8);
     if (metPos < numLeds) met[metPos] = 255;
     metPos++;
     if (metPos >= numLeds + gap) metPos = 0;
@@ -2635,9 +2744,9 @@ static void fxScanner() {
 
 // ---- Fogos de artifício 1D: foguete sobe, explode em faíscas coloridas ----
 static void fireworkExplode(float pos) {
-  uint32_t c = strip->ColorHSV((uint16_t)random(65536), 255, 255);
+  uint32_t c = strip->ColorHSV((uint16_t)rndN(65536), 255, 255);
   uint8_t r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
-  int n = (int)((14 + (int)random(7)) * fmaxf(1.0f, sqrtf(gLenScale)));   // mais faíscas em fita mais longa
+  int n = (int)((14 + rndN(7)) * fmaxf(1.0f, sqrtf(gLenScale)));   // mais faíscas em fita mais longa
   if (n > MAX_SPARKS) n = MAX_SPARKS;
   for (int k = 0; k < n; k++) {
     int slot = -1;
@@ -2645,7 +2754,7 @@ static void fireworkExplode(float pos) {
     if (slot < 0) break;
     float v = (3.0f + frand() * 17.0f) * gLenScale;                       // velocidade em LEDs/s acompanha o comprimento
     sparks[slot].pos  = pos;
-    sparks[slot].vel  = random(2) ? v : -v;
+    sparks[slot].vel  = rndN(2) ? v : -v;
     sparks[slot].life = 0.7f + frand() * 0.3f;
     sparks[slot].r = r; sparks[slot].g = g; sparks[slot].b = b;
     sparks[slot].on = true;
@@ -2728,6 +2837,39 @@ static void fxSunrise() {
     putPx(i, (uint8_t)(SR[k]  + (SR[k+1]  - SR[k])  * t),
              (uint8_t)(SGr[k] + (SGr[k+1] - SGr[k]) * t),
              (uint8_t)(SB[k]  + (SB[k+1]  - SB[k])  * t));
+  }
+}
+
+// ---- Giroflex da polícia (régua): a metade do começo da fita pisca em vermelho e a do fim em azul, alternadas ----
+// Cada lado dá POLICE_FLASHES piscadas rápidas, depois é a vez do outro. Ignora a cor escolhida (é sempre vermelho e azul) e
+// obedece ao brilho e à velocidade. Funciona com qualquer quantidade de LEDs:
+//   - 1 LED: ele alterna entre vermelho e azul;
+//   - 2 ou mais: o 1º lado é o vermelho (início da fita) e o 2º é o azul (fim); com quantidade ímpar, o LED do meio
+//     acompanha a cor que estiver piscando, para a fita ficar simétrica.
+// O ciclo completo (vermelho + azul) dura POLICE_CYCLE passos de fase, número que divide PHASE_WRAP (sem salto ao dar a volta).
+// Em fita longa os quadros são mais espaçados (gFrameUs): cada piscada e cada pausa duram ao menos ~1,2 quadro, senão
+// uma piscada rápida cairia entre dois quadros e não apareceria.
+static void fxPolice() {
+  const float cycle = (float)POLICE_CYCLE;
+  const float half  = cycle / 2.0f;
+  const float sub   = half / POLICE_FLASHES;                    // duração de uma piscada + a pausa depois dela
+  float p = fmodf(phase, cycle);
+  bool  redTurn = p < half;
+  float f = fmodf(redTurn ? p : p - half, sub) / sub;           // 0..1 dentro da piscada atual
+  float framePhase = stepRate() * (gFrameUs / 1000000.0f);      // passos de fase que passam entre dois quadros
+  float minFrac = 1.2f * framePhase / sub;                      // fração mínima para durar ~1,2 quadro
+  float onFrac  = 0.5f;
+  if (onFrac < minFrac)        onFrac = minFrac;                // piscada nunca mais curta que um quadro
+  if (onFrac > 1.0f - minFrac) onFrac = 1.0f - minFrac;         // a pausa também não
+  if (onFrac < 0.2f)           onFrac = 0.2f;
+  if (onFrac > 0.8f)           onFrac = 0.8f;
+  bool on = f < onFrac;
+  int  side = numLeds / 2;                                      // LEDs de cada lado (0 com 1 LED)
+  for (int i = 0; i < numLeds; i++) {
+    if (!on)                       putPx(i, 0, 0, 0);
+    else if (i < side)             putPx(i, redTurn ? 255 : 0, 0, 0);
+    else if (i >= numLeds - side)  putPx(i, 0, 0, redTurn ? 0 : 255);
+    else                           putPx(i, redTurn ? 255 : 0, 0, redTurn ? 0 : 255);   // LED do meio (quantidade ímpar)
   }
 }
 
@@ -2858,7 +3000,7 @@ void renderEffect(int whole, int wholeS) {     // whole = passos de tempo; whole
       base = (uint16_t)(-(int32_t)base);               // tempo com o sinal trocado: as cores andam para o FIM da fita
 #endif
       for (int i = 0; i < numLeds; i++) {
-        uint16_t hue = base + (uint16_t)(i * (65536UL / numLeds));
+        uint16_t hue = base + (uint16_t)((uint32_t)i * 65536UL / numLeds);
 #if RAINBOW_REVERSE_COLORS
         hue = (uint16_t)(-(int32_t)hue);               // ordem das cores invertida; o sentido do movimento continua o de RAINBOW_REVERSE
 #endif
@@ -2898,8 +3040,8 @@ void renderEffect(int whole, int wholeS) {     // whole = passos de tempo; whole
       for (int n = 0; n < whole; n++) {
         for (int i = 0; i < numLeds; i++) tw[i] = (tw[i] * 215) >> 8;
         int spawns = numLeds / 71;                                    // 0,45 faíscas por passo a cada 32 LEDs
-        if ((int)random(100) < (numLeds % 71) * 100 / 71) spawns++;
-        for (int k = 0; k < spawns; k++) tw[random(numLeds)] = 255;
+        if (rndN(100) < (numLeds % 71) * 100 / 71) spawns++;
+        for (int k = 0; k < spawns; k++) tw[rndN(numLeds)] = 255;
       }
       for (int i = 0; i < numLeds; i++) {
         float u = tw[i] / 255.0f;
@@ -2924,7 +3066,8 @@ void renderEffect(int whole, int wholeS) {     // whole = passos de tempo; whole
     case 8:  fxScanner();        break;   // Scanner
     case 9:  fxFireworks();      break;   // Fogos de artifício
     case 10: fxSunrise();        break;   // Nascer do sol
-    case 11: {  // VU (barra) verde -> amarelo -> vermelho, com marcador de pico
+    case 11: fxPolice();         break;   // Giroflex da polícia
+    case 12: {  // VU (barra) verde -> amarelo -> vermelho, com marcador de pico
       const float vuDen = numLeds > 1 ? (float)(numLeds - 1) : 1.0f;
       auto vuColor = [&](int i) -> uint32_t {
         float pos = (float)i / vuDen;
@@ -2946,7 +3089,7 @@ void renderEffect(int whole, int wholeS) {     // whole = passos de tempo; whole
       }
       break;
     }
-    case 12: {  // Espectro espelhado (graves no centro, agudos nas pontas)
+    case 13: {  // Espectro espelhado (graves no centro, agudos nas pontas)
       const float half = (numLeds - 1) / 2.0f;
       for (int i = 0; i < numLeds; i++) {
         float d = (half > 0.0f) ? fabsf(i - half) / half : 0.0f;
@@ -2958,17 +3101,17 @@ void renderEffect(int whole, int wholeS) {     // whole = passos de tempo; whole
       }
       break;
     }
-    case 13: {  // Pulso: brilho acompanha os graves, na cor escolhida
+    case 14: {  // Pulso: brilho acompanha os graves, na cor escolhida
       float bass = (bandSm[0] + bandSm[1] + bandSm[2]) / (3.0f * 255.0f);
       float v = powf(bass, 1.6f);
       for (int i = 0; i < numLeds; i++)
         put(i, (uint8_t)(st.r * v), (uint8_t)(st.g * v), (uint8_t)(st.b * v));
       break;
     }
-    case 14: fxVuCenter();       break;   // VU do centro
-    case 15: fxGravfreq();       break;   // VU por frequência
-    case 16: fxBeatRipples();    break;   // Ondas na batida
-    case 17: fxSoundColor();     break;   // Cor pelo som
+    case 15: fxVuCenter();       break;   // VU do centro
+    case 16: fxGravfreq();       break;   // VU por frequência
+    case 17: fxBeatRipples();    break;   // Ondas na batida
+    case 18: fxSoundColor();     break;   // Cor pelo som
   }
   strip->show();
 }
@@ -2985,12 +3128,15 @@ void loadState() {
   st.sp   = prefs.getUChar("sp", st.sp);
   int n   = (int)prefs.getUShort("n", DEFAULT_LEDS);          // quantidade de LEDs escolhida na página
   int pin = (int)prefs.getUChar("pin", (uint8_t)LED_PIN);     // pino de dados escolhido na página
+  int fxv = (int)prefs.getUChar("fxv", 1);                    // numeração dos efeitos usada quando o efeito foi salvo
   prefs.end();
   if (n < 1 || n > MAX_LEDS) n = DEFAULT_LEDS;
   ledPin = ledPinAllowed(pin) ? pin : LED_PIN;                // valor salvo inválido: volta ao padrão do código
   numLeds = n;                                                // a fita é criada no setup() com esta quantidade
   ledsRecalc();
+  if (fxv < 2 && st.mode >= 11) st.mode = 0;      // salvo por um firmware sem o Giroflex: lá o 11 em diante eram os de áudio
   if (st.mode >= FIRST_AUDIO_MODE) st.mode = 0;   // modos de áudio dependem da página aberta
+  if (st.br > 100) st.br = 100;
   if (st.sp < 1) st.sp = 1;
   if (st.sp > 100) st.sp = 100;
 }
@@ -3003,6 +3149,7 @@ void saveState() {
   prefs.putUChar("b", st.b);
   prefs.putUChar("br", st.br);
   prefs.putUChar("mode", st.mode);
+  prefs.putUChar("fxv", FX_NUMBERING);
   prefs.putUChar("sp", st.sp);
   prefs.putUShort("n", (uint16_t)numLeds);
   prefs.putUChar("pin", (uint8_t)ledPin);
@@ -3052,7 +3199,6 @@ void applyKV(const String& k, int v) {
   else if (k == "mode") { if (v >= 0 && v < NUM_MODES) st.mode = v; }
 }
 
-// Mensagem no formato "chave=valor&chave=valor"
 // true se o texto é um inteiro de até 5 dígitos, com "-" opcional na frente (vazio, letras, decimais e números enormes são recusados)
 static bool intText(const String& t) {
   int n = (int)t.length(), i = 0;
@@ -3062,6 +3208,7 @@ static bool intText(const String& t) {
   return true;
 }
 
+// Mensagem no formato "chave=valor&chave=valor"
 void applyCommand(const String& s) {
   uint8_t prevMode = st.mode;
   bool    prevOn   = st.on;
@@ -3111,11 +3258,13 @@ void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   switch (type) {
     case WStype_DISCONNECTED:
       wsAuthed[num] = false;
+      wsConnAt[num] = 0;
       break;
 
     case WStype_CONNECTED:
       wsAuthed[num] = false;            // só passa a valer depois do "auth=<token>"
       wsConnAt[num] = millis();
+      if (wsConnAt[num] == 0) wsConnAt[num] = 1;    // 0 significa "sem prazo correndo"
       break;
 
     case WStype_TEXT: {
@@ -3126,6 +3275,7 @@ void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
       if (!wsAuthed[num]) {             // a 1ª mensagem precisa ser o token da sessão
         if (s.startsWith("auth=") && sessionValid(s.c_str() + 5)) {
           wsAuthed[num] = true;
+          wsConnAt[num] = 0;
           String j = stateJson();
           webSocket.sendTXT(num, j);
         } else {
@@ -3160,6 +3310,16 @@ void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   }
 }
 
+// Derruba as conexões que não mandaram o token a tempo. Chamar a cada volta do loop().
+static void wsAuthTick() {
+  for (uint8_t i = 0; i < WEBSOCKETS_SERVER_CLIENT_MAX; i++) {
+    if (wsConnAt[i] && (int32_t)(millis() - wsConnAt[i]) > (int32_t)WS_AUTH_TIMEOUT_MS) {
+      wsConnAt[i] = 0;
+      webSocket.disconnect(i);
+    }
+  }
+}
+
 // ---------------------------- Servidor HTTP (página + API de login) ----------------------------
 // A página (HTML) é pública: ela precisa carregar para mostrar a tela de login. Também são públicos o desafio de login,
 // o login e o logout (que só encerra a sessão do token enviado, se houver). Todo o resto exige o cabeçalho "X-Auth: <token da sessão>".
@@ -3173,8 +3333,22 @@ static bool httpAuthed() {
   return t.length() == 32 && sessionValid(t.c_str());
 }
 
+// A página tem dezenas de KB. O navegador pode guardá-la, mas precisa perguntar a cada abertura ("no-cache") se a cópia ainda vale:
+// se a etiqueta (ETag, um resumo do conteúdo) for a mesma, a placa responde só "304" e não envia tudo de novo. Quando a página muda
+// (firmware novo), a etiqueta muda junto, então uma página antiga nunca é mostrada.
+static char pageTag[19];                          // 16 dígitos em hexadecimal, entre aspas
+static void pageTagInit() {
+  uint8_t h[32];
+  sha256((const uint8_t*)INDEX_HTML, strlen(INDEX_HTML), h);
+  pageTag[0] = '"';
+  toHex(h, 8, pageTag + 1);
+  pageTag[17] = '"';
+  pageTag[18] = 0;
+}
 void handleRoot() {
-  server.sendHeader("Cache-Control", "no-store");
+  server.sendHeader("Cache-Control", "no-cache");
+  server.sendHeader("ETag", pageTag);
+  if (server.header("If-None-Match") == pageTag) { server.send(304); return; }
   server.send_P(200, "text/html; charset=utf-8", INDEX_HTML);
 }
 
@@ -3301,7 +3475,7 @@ void handlePasswd() {
   String tok = server.header("X-Auth");
   uint32_t wait = 0;
   int rc = authChangePassword(tok.c_str(), server.arg("n").c_str(), server.arg("r").c_str(),
-                              server.arg("nu").c_str(), server.arg("ns").c_str(), server.arg("nk").c_str(), wait);
+                              server.arg("nu").c_str(), server.arg("ns").c_str(), server.arg("c").c_str(), wait);
   if (rc == AUTH_OK) {
     // derruba todas as conexões WebSocket; as páginas reconectam e reautenticam sozinhas
     for (uint8_t i = 0; i < WEBSOCKETS_SERVER_CLIENT_MAX; i++)
@@ -3326,6 +3500,7 @@ void setup() {
   delay(300);
 #endif
 
+  rndState = esp_random() | 1;    // semente dos efeitos (nunca zero)
   loadState();                    // lê tudo o que foi salvo (inclusive pino e quantidade de LEDs) ANTES de ligar a fita
   ledPinsRelease();               // desconecta os pinos usados antes (a ligação sobrevive ao reinício por software)
   {                               // cria a fita com a quantidade e o pino salvos (a memória livre é conferida antes)
@@ -3342,6 +3517,8 @@ void setup() {
   WiFi.setHostname("ledstrip");   // nome da placa enviado ao roteador via DHCP
   WiFi.persistent(false);         // não regrava a flash a cada conexão
   WiFi.setAutoReconnect(false);   // quem decide quando tentar o roteador é o linkTick(): a reconexão automática derrubaria o Wi-Fi próprio
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) { wfLastReason = info.wifi_sta_disconnected.reason; },
+               ARDUINO_EVENT_WIFI_STA_DISCONNECTED);      // guarda o motivo da falha (veja wifiAuthReason)
   wifiLoadSaved();
   wpLoad(esp_reset_reason() == ESP_RST_BROWNOUT);   // se o último reinício foi queda de tensão, já começa com menos potência
   wifiBootSequence();             // escolhe o canal, sobe o Wi-Fi próprio e (se a rede estiver visível, ou houver redes ocultas por perto) conecta ao roteador
@@ -3389,13 +3566,15 @@ void setup() {
     delay(1500);
     otaBusy = false;
     forceRender = true;
+    wasOff = false;                       // com a fita desligada, faz o loop() apagá-la de novo (senão ficaria vermelha)
   });
   ArduinoOTA.begin();                     // também inicia o mDNS (ledstrip.local)
   MDNS.addService("http", "tcp", 80);
   DBG_PRINTLN("OTA pronto. mDNS: http://ledstrip.local");
 
-  static const char* hdrKeys[] = {"X-Auth"};
-  server.collectHeaders(hdrKeys, 1);      // o servidor só lê os cabeçalhos pedidos aqui
+  pageTagInit();
+  static const char* hdrKeys[] = {"X-Auth", "If-None-Match"};
+  server.collectHeaders(hdrKeys, 2);      // o servidor só lê os cabeçalhos pedidos aqui
   server.on("/", HTTP_GET, handleRoot);
   server.on("/state", HTTP_GET, handleState);
 #if DEBUG_TELEMETRY
@@ -3428,6 +3607,7 @@ void loop() {
   if (otaBusy) { delay(1); return; }      // durante a atualização, nada mais roda
 
   webSocket.loop();
+  wsAuthTick();
   server.handleClient();
   wifiTick();
   wpTick();
@@ -3478,6 +3658,10 @@ void loop() {
         wholeS = (int)twAccS;
         twAccS -= wholeS;
         int capS = capT + (int)(2.0f * gLenScale);
+        int need = (int)(capT * gLenScale) + 1;                    // o bastante para a velocidade máxima na fita longa...
+        int most = 60000 / numLeds;                                // ...desde que o quadro não fique pesado demais para a CPU
+        if (need > most) need = most;
+        if (capS < need) capS = need;
         if (wholeS > capS) wholeS = capS;
       }
       forceRender = false;
